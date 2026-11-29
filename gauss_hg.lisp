@@ -168,7 +168,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     (let* ((g (gensym))
            (expr ($hgfred (ftake 'mlist aa bb) (ftake 'mlist cc) g))
            (f (ftake '$nfloat expr (ftake 'mlist (ftake 'mequal g xx)) dig))
-           (meth 'hgfred-nfloat))
+           (meth 'maxima::$hgfred_nfloat))
 
         (if (or t (complex-number-p f #'(lambda (q) (or (floatp q) ($bfloatp q)))))
             (values f bits meth)
@@ -220,7 +220,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
             (t nil))))
 
-    (values f (if f bits 0) 'elementary)))
+    (values f (if f bits 0) 'maxima::$elementary)))
 
 
 (defun choose-z (x)
@@ -719,7 +719,7 @@ Returns two values:
                                   (epsilon value)))
                           2))))))
 
-    (values value correct-bits '$hg_connection_id)))
+    (values value correct-bits 'maxima::$hg_connection_id)))
 
 (in-package :bigfloat)
 (defun hg-connection-inverse (a b c x)
