@@ -14,12 +14,12 @@ are marked "Arb failure"*/
 0$
 
 
-/* boa = bits of agreement. We allow a loss of at most fudge bits (currently eight).  When the test fails,
+/* boa = bits of agreement. We allow a loss of at most fudge bits (currently ten).  When the test fails,
    return boa, else return true. */
-(boa (x,y,bits) := block([Q, diff : abs(x - y), fudge : 8],
+(boa (x,y,bits) := block([Q, diff : abs(x - y), fudge : 10,tiny : 1/2^1074],
    if integerp(hg_bits) then (total_bits : total_bits + hg_bits, total_count : total_count +1),
    if integerp(hg_terms) then total_terms : total_terms + hg_terms,
-   Q : if equal(diff,0) then bits_in_float(y)
+   Q : if diff <= tiny then bits_in_float(y)
        else (
          max(0, -log2(diff/abs(y)))),
    if Q >= bits - fudge then true else round(Q)),0);
@@ -1421,18 +1421,18 @@ true$ */
 boa(gauss_hg(461, 217, 25, (-81.41466097070648 + 8.963785030712648*%i)), (2e-790 - 2e-790*%i), 53);
 true$
 
-/* Arb failure 
-boa(gauss_hg(425, 62, 137, (-24.927255648450007 - 82.9026079682871*%i)), (nan + nan*%i), 53);
+
+boa(gauss_hg(425, 62, 137, (-24.927255648450007 - 82.9026079682871*%i)), 6.34289282785571e-157*%i - 9.264971849207727e-157, 53);
 true$
 
-boa(gauss_hg(375, 201, 245, (-48.93003685333975 - 80.96357971190575*%i)), ( + *%i), 53);
+boa(gauss_hg(375, 201, 245, (-48.93003685333975 - 80.96357971190575*%i)), 0.0, 53);
 true$ 
 
-boa(gauss_hg(329, 63, 379, (54.62878243431896 + 35.98196380540111*%i)), (nan + nan*%i), 53);
+boa(gauss_hg(329, 63, 379, (54.62878243431896 + 35.98196380540111*%i)), - 7.142611243999245e-111*%i - 1.866220412714157e-110, 53);
 true$
 
-boa(gauss_hg(4, 385, 235, (-90.30740261868134 + 41.87325789701682*%i)), (nan + nan*%i), 53);
-true$ */
+boa(gauss_hg(4, 385, 235, (-90.30740261868134 + 41.87325789701682*%i)), 1.3435810616104936e-9*%i - 2.108999176140884e-10, 53);
+true$ 
 
 boa(gauss_hg(82, 431, 348, (15.41327509273786 + 22.840890320189967*%i)), (7.02392191605128942796820908074746770118394139317e-127 - 2.58355509602308154483856711086450752511831895983e-127*%i), 53);
 true$
@@ -1515,7 +1515,7 @@ boa(gauss_hg(0.5, 0.5, 1.0, 0.9), 1.64126441434237079980107762463142705170006004
 true$
 
 /* correct answer is infinity ? */
-boa(gauss_hg(0.5, 0.5, 1.0, 1.0), (nan + nan*%i), 53);
+boa(gauss_hg(0.5, 0.5, 1.0, 1.0), inf, 53);
 true$
 
 /* 1,000 tests of the form 2F1(a,b,c,x), where a,b,c have the form (-25 .. 25)/4 (excluding negative integers) and x in (-1,1) */

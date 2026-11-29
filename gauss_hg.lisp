@@ -627,7 +627,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (multiple-value-setq (s c-comp y-val)
            (kahan-add s c-comp term-val))
         ;; Convergence check--maybe this should be more closely tied to the asymptotics?
-          (if (< (complex-max-norm y-val) (* macheps (max 1 (complex-max-norm s))))
+          (if (< (complex-max-norm y-val) (* macheps (complex-max-norm s)))
              (incf repeat-count)
              (setf repeat-count 0))))
 
