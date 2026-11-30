@@ -574,7 +574,18 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
   "Hard safety ceiling to prevent infinite loops in numerical series.")
 
 (defun f21-numeric-helper (a b c x z real-case)
-  (let* ((phi (/ z (- z 1)))
+  (maxima::mtell "a = ~M; b = ~M ; c = ~M x = ~M z = ~M ~%" a b c x z)
+  (let* ((eta (if (and 
+                    real-case
+                    (realp a)
+                    (realp b)
+                    (realp c)
+                    (realp x)
+                    (realp z)
+                    (/= (signum (- c (* 2 b))) (signum (/ z (- z 1)))))
+                    1 1))
+
+         (phi (/ z (- z 1)))
          (h0 1)
          (h1 (if real-case  
               (/ (* (- c (* 2 b)) x) (* c (- x 2)))      ;((c-2*b)*x)/(c*(x-2))
@@ -582,9 +593,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
          
          (p1 a) 
          ;; initialize the partial sum s to (+ h0 (* p1 h1))) 
-         (s (if real-case
-                (/ (+ c (* a (- c (* 2 b)) phi)) c) ; equivalent to h0 + p1 * h1, but possibly better.
-                (+ h0 (* p1 h1))))
+         (s (+ h0 (* p1 h1)))
          (c-comp 0)
          (repeat-count 0)
          (sum-abs 0)
@@ -606,6 +615,9 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
          
          (kk 0)
          term-val y-val  hs)
+
+    (maxima::mtell "w1 = ~M ; w3 = ~M ~%" w1 w3)
+    
     (flet ((next-h (k h0 h1) (/ (+ (* (+ k 1) w1 h0) (* (+ w3 (* k w4)) h1)) (+ k cp1)))
            (next-cf (k q) (/ (* q (+ ap1 k)) (+ k 2)))) ;
       ;; --- Main loop ---

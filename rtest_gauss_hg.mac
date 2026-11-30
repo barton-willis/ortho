@@ -10455,3 +10455,7 @@ true$
 
 (print(elapsed_real_time() - thyme), 0);
 0$
+
+(reset(hg_terms, hg_bits, hg_methods, hg_method), remvalue(total_terms,total_bits, total_count),0);
+0$
+
