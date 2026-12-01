@@ -604,8 +604,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
          (kk 0)
          term-val y-val  hs)
 
-    (maxima::mtell "w1 = ~M ; w3 = ~M ~%" w1 w3)
-    
     (flet ((next-h (k h0 h1) (/ (+ (* (+ k 1) w1 h0) (* (+ w3 (* k w4)) h1)) (+ k cp1)))
            (next-cf (k q) (/ (* q (+ ap1 k)) (+ k 2)))) ; q*(a+k+1)/(k+2)
       ;; --- Main loop ---
