@@ -43,6 +43,14 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 "Number of termss summed in recent gauss_hg computation."
  :properties ((assign 'neverset)))
 
+(defmvar $hg_work_bits 0
+  "Working precision used on the successful pass."
+  :properties ((assign 'neverset)))
+
+(defmvar $hg_precision_depth 0
+"nam"
+:properties ((assign 'neverset)))
+
 (defun multiplicative-identity (&rest a)
   "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
   for the numbers in the list a."
@@ -112,31 +120,55 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
         (return (values f bits method N))))))
 
 (defmfun $gauss_hg (a b c x)
-   ;; Check for an undefined case--not a polynomial case and a negative integer value for c.
-   (when (hg-denominator-pole-p a b c)
-     (maxima::merror
-          (intl:gettext
-            "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.") a b c x c))
+  ;; Check for a domain error.
+  (when (hg-denominator-pole-p a b c)
+    (merror (intl:gettext "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.") a b c x c))
 
-    (let* ((one (multiplicative-identity a b c x))
-           (aa (bigfloat::to (orthopoly-number-coerce a one)))
-           (bb (bigfloat::to (orthopoly-number-coerce b one)))
-           (cc (bigfloat::to (orthopoly-number-coerce c one)))
-           (xx (bigfloat::to (orthopoly-number-coerce x one)))
-           (requested-bits (cond (($bfloatp (maxima::to (bigfloat::realpart xx)))
-                                    fpprec)
-                                 (($ratnump (maxima::to (bigfloat::realpart xx)))
-                                    fpprec)
-                                 (t (float-digits (maxima::to (bigfloat::realpart xx)))))))
+  (let* ((one (multiplicative-identity a b c x))
+         (depth 0)
+         (xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
+         (requested-bits
+           (cond (($bfloatp xr) fpprec)
+                 (($ratnump xr) fpprec)
+                 (t
+                   (float-digits xr)))))
 
-      (declare (ignore requested-bits))
+    (labels
+        ((try-precision (prec)
+           (when (> prec (digits-to-bits $max_fpprec))
+             (merror "Unable to evaluate to requested number of digits"))
 
-      (multiple-value-bind (f bits method N)
-        (gauss-hg-dispatch aa bb cc xx)
-      (setq $hg_bits (maxima::to bits))
-      (setq $hg_method method)
-      (setq $hg_terms N)
-      (maxima::to f))))
+           (bind-fpprec (bits-to-digits prec)
+
+             ;; Re-coerce at the new precision.
+             (let* ((aa (bigfloat::to (orthopoly-number-coerce a one)))
+                    (bb (bigfloat::to (orthopoly-number-coerce b one)))
+                    (cc (bigfloat::to (orthopoly-number-coerce c one)))
+                    (xx (bigfloat::to (orthopoly-number-coerce x one))))
+
+               (multiple-value-bind (f bits method N)
+                   (gauss-hg-dispatch aa bb cc xx)
+
+                 (if (>= bits requested-bits)
+
+                     (progn
+                       (setq $hg_bits (maxima::to bits))
+                       (setq $hg_method method)
+                       (setq $hg_terms N)
+                       (setq $hg_work_bits fpprec)
+                       (setq $hg_precision_depth depth)
+                       ;; Round result to original precision.
+                       (bind-fpprec (bits-to-digits requested-bits)
+                         (maxima::to (bigfloat::to f))))
+
+                     (try-precision 
+                       (progn 
+                          (setq one ($bfloat one))
+                          (incf depth 1)
+                          (max (* 2 prec) (+ requested-bits 32))))))))))
+
+      (try-precision requested-bits))))
+
 
 (defun gauss-hg-failure-method (a b c x)
   "Signal an error indicating that no gauss_hg evaluation method was able to handle the arguments."
@@ -146,7 +178,11 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (defun bits-to-digits (bits)
   "Convert a precision in bits to the corresponding number of decimal digits."
-  (floor (* bits (log 2 10))))
+  (floor (* bits #.(log 2 10))))
+
+(defun digits-to-bits (digits)
+  "Convert a precision in decimal digits to the corresponding number of bits."
+  (ceiling (* digits #.(log 10 2))))
 
 ;; Handle recalcitrant cases such as 2F1([integer,integer],[integer], |x| > 1). It also handles polynomial cases.
 ;; For arguments outside the unit circle, this code works around cases that require http://dlmf.nist.gov/15.8.E8 
