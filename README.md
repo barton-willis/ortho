@@ -13,6 +13,10 @@ This release provides a redesigned and expanded implementation of orthogonal pol
 
 - Comprehensive test suite, one file per family, covering , floating point accuracy, symbolic identities, recurrence relations, differential equations, complex conjugation, and special values.
 
+## Reporting bugs
+
+I welcome bug reports, but please do not attach ZIP files, executables, or binary archives. All such reports will be deleted. 
+
 ## Current status
 
 With the `ortho` package loaded, Maxima’s testsuite runs with twenty-eight failures. Of these
