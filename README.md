@@ -15,12 +15,15 @@ This release provides a redesigned and expanded implementation of orthogonal pol
 
 ## Reporting bugs
 
-I welcome bug reports, but please do not attach ZIP files, executables, or binary archives. All such reports will be deleted. Instead provide:
+I welcome bug reports, but please do **not** attach ZIP files, executables, or other binary archives. For security reasons, reports containing such attachments will be deleted without review.
 
-A minimal reproducible example.
-Source code pasted directly into the issue.
-Exact reproduction steps.
-Expected and actual output.
+Instead, please provide:
+
+- A minimal reproducible example.
+- Source code pasted directly into the issue.
+- Exact reproduction steps.
+- Expected output.
+- Actual output.
 
 
 ## Current status
