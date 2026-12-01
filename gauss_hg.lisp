@@ -574,18 +574,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
   "Hard safety ceiling to prevent infinite loops in numerical series.")
 
 (defun f21-numeric-helper (a b c x z real-case)
-  (maxima::mtell "a = ~M; b = ~M ; c = ~M x = ~M z = ~M ~%" a b c x z)
-  (let* ((eta (if (and 
-                    real-case
-                    (realp a)
-                    (realp b)
-                    (realp c)
-                    (realp x)
-                    (realp z)
-                    (/= (signum (- c (* 2 b))) (signum (/ z (- z 1)))))
-                    1 1))
-
-         (phi (/ z (- z 1)))
+  (let* ((phi (/ z (- z 1)))
          (h0 1)
          (h1 (if real-case  
               (/ (* (- c (* 2 b)) x) (* c (- x 2)))      ;((c-2*b)*x)/(c*(x-2))
@@ -610,16 +599,15 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
              (* (- c (* 2 b)) phi)                          ; (c - 2b) phi
              (/ (- (* (+ c 2) z) (* (+ b 1) x)) (- z 1))))  ; ( c z + 2 z - bx - x) phi / z
          (w4 (if real-case
-             0                               ; 0
-             (/ (* (- (* 2 z) x) phi) z)))   ;(2 z - x) phi/z
-         
+             0                                  ; 0
+             (- (* 2 phi) (/ (* x phi) z))))    ;(2 z - x) phi/z = 2 phi - phi*x/z
          (kk 0)
          term-val y-val  hs)
 
     (maxima::mtell "w1 = ~M ; w3 = ~M ~%" w1 w3)
     
     (flet ((next-h (k h0 h1) (/ (+ (* (+ k 1) w1 h0) (* (+ w3 (* k w4)) h1)) (+ k cp1)))
-           (next-cf (k q) (/ (* q (+ ap1 k)) (+ k 2)))) ;
+           (next-cf (k q) (/ (* q (+ ap1 k)) (+ k 2)))) ; q*(a+k+1)/(k+2)
       ;; --- Main loop ---
       (do ((k 0 (1+ k)))
           ((or (>= repeat-count 3)
