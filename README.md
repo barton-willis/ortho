@@ -15,7 +15,13 @@ This release provides a redesigned and expanded implementation of orthogonal pol
 
 ## Reporting bugs
 
-I welcome bug reports, but please do not attach ZIP files, executables, or binary archives. All such reports will be deleted. 
+I welcome bug reports, but please do not attach ZIP files, executables, or binary archives. All such reports will be deleted. Instead provide:
+
+A minimal reproducible example.
+Source code pasted directly into the issue.
+Exact reproduction steps.
+Expected and actual output.
+
 
 ## Current status
 
