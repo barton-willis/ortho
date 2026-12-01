@@ -124,6 +124,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   (when (hg-denominator-pole-p a b c)
     (merror (intl:gettext "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.") a b c x c))
 
+  (when (not (and (complex-number-p a #'$numberp)
+                  (complex-number-p b #'$numberp)
+                  (complex-number-p c #'$numberp)
+                  (complex-number-p x #'$numberp)))
+      (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M ~%") a b c x))            
+
   (let* ((one (multiplicative-identity a b c x))
          (depth 0)
          (xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
@@ -168,7 +174,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                           (max (* 2 prec) (+ requested-bits 32))))))))))
 
       (try-precision requested-bits))))
-
 
 (defun gauss-hg-failure-method (a b c x)
   "Signal an error indicating that no gauss_hg evaluation method was able to handle the arguments."
