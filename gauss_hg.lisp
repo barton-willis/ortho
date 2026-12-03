@@ -101,7 +101,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::gauss-series-polynomial-rational-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-large-x
-    ;bigfloat::hg-integer-a-b-large-x
+    bigfloat::hg-integer-a-b-large-x
     gauss-hg-by-nfloat
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
@@ -1264,8 +1264,7 @@ Returns two values:
                     series-value)))
 
         (values series-value
-                107
-                ;(maxima::$round (maxima::to bits))
+                (maxima::$round (maxima::to bits))
                 'maxima::$hg_integer_a_b
                 nil)))))
 
