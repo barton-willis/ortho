@@ -219,7 +219,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (in-package #:bigfloat)
 
-(defparameter *hg-debug* nil)
+(defparameter *hg-debug* t)
 
 (defmacro hg-debug (fmt &rest args)
   `(when *hg-debug*
@@ -705,9 +705,11 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
             (values (* cnst s) bbits kk))))))
 
 (defun bf-gamma (x)
-  (bigfloat::to
-    (maxima::ftake 'maxima::%gamma
-                   (maxima::to x))))
+  (bigfloat::to (maxima::ftake 'maxima::%gamma (maxima::to x))))
+
+(defun bf-log-gamma (x)
+  (let ((one (multiplicative-identity x)))
+        (bigfloat::to (maxima::ftake 'maxima::%log_gamma (maxima::to x)))))
 
 (defun gamma-quotient (a b c d)
   "Compute gamma(a) gamma(b)/(gamma(c) gamma(d)) and classify pole situations.
@@ -724,8 +726,11 @@ Returns two values:
 
 
   ;; true iff x isn't in the domain of gamma
-  (flet ((gamma-pole-p (x)
-           (and (integerp x) (<= x 0))))
+  (labels ((fp-integer-p (x)
+           (integerp (maxima::$rationalize (maxima::to x))))
+    
+         (gamma-pole-p (x)
+           (and (fp-integer-p x) (<= x 0))))
 
   (let ((a-pole (gamma-pole-p a))
         (b-pole (gamma-pole-p b))
@@ -745,8 +750,24 @@ Returns two values:
            b-pole)
        (values nil :exceptional))
 
-      ;; ordinary case
-      (t
+      ;; When a,b,c,and d are binary64 numbers (real or complex), we run the risk of floating-point
+      ;; overflow. To avoid that, we will convert to bigfloats, do the calculation, and convert
+      ;; back to binary64. An alternative is to use log_gamma, but I think this gives more rounding 
+      ;; error.
+      ((and (or (maxima::complex-number-p a #'floatp)
+                (maxima::complex-number-p b #'floatp)
+                (maxima::complex-number-p c #'floatp)
+                (maxima::complex-number-p d #'floatp)))
+        (maxima::bind-fpprec maxima::$fpprec
+           (let* ((one (bigfloat::to maxima::*bigfloatone*))
+                  (aa (* one a))
+                  (bb (* one b))
+                  (cc (* one c))
+                  (dd (* one d))
+                  (f (/ (* (bf-gamma aa) (bf-gamma bb)) (* (bf-gamma cc) (bf-gamma dd)))))
+            (values f :finite))))
+
+      (t 
        (values (/ (* (bf-gamma a) (bf-gamma b)) (* (bf-gamma c) (bf-gamma d))) :finite))))))
 
 (defun inner-product-with-error-estimate (a1 a2 x1 x2 bits1 bits2)
