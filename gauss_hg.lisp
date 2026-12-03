@@ -101,6 +101,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::gauss-series-polynomial-rational-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-large-x
+    ;bigfloat::hg-integer-a-b-large-x
     gauss-hg-by-nfloat
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
@@ -311,6 +312,15 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 
  |#
 
+;; Sometimes when all inputs are binary64 numbers (real or complex), evaluating the Chaundy's expansion
+;; resuts in an overflow. An example is
+;;
+;;   gauss_hg(256, 111, 378, 40.480827368716334 + 10.461790637978662*%i)
+;;
+;; Maybe the code could be fixed up to never needlessly overflow (or underflow) for binary64 numbers--I don't 
+;; don't know. Maybe the maximum expo-rate should be decreased to avoid overflow. For now, let's do this:
+;; wrap f21-numeric-helper with `ignore-errors`. When an error happens, check if the inputs are binary64 numbers.
+;; And if they are, try with f21-numeric with bigfloats.
 (defun f21-numeric (a b c x)
   (let* ((x-pfaff (/ x (- x 1))))
 
@@ -349,7 +359,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
             (destructuring-bind
                 (aa bb cc xx zz rr transform)
                 best
-               (hg-debug "transform = ~M ~%" transform)
               (let ((qqq
                       (case transform
                          (:plain-1 1)
@@ -367,10 +376,15 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
                         (otherwise
                            (error "Unknown transform ~A" transform)))))
                       
-                (multiple-value-bind (val bits nterms)
-                    (f21-numeric-helper aa bb cc xx zz rr)
+                (multiple-value-bind (f bits nterms)
+                    (ignore-errors (f21-numeric-helper aa bb cc xx zz rr))
 
-                  (values (* qqq val) bits 'maxima::$dlmf_15_15_1 nterms))))))))))
+                (cond (f (values (* qqq f) bits 'maxima::$dlmf_15_15_1 nterms)) ; maybe check for nan, ...?
+                      ((and (floatp (realpart x)) (< maxima::fpprec maxima::$max_fpprec))
+                       (maxima::bind-fpprec (float-digits 1.0)
+                          (let ((one (bigfloat::to maxima::*bigfloatone*)))
+                             (f21-numeric (* one a) (* one b) (* one c) (* one x)))))
+                      (t (values nil))))))))))))
 
 (defun map-abs-onto-complex (x)
   (complex (abs (realpart x)) (abs (imagpart x))))
@@ -707,6 +721,7 @@ Returns two values:
       :finite The quotient was evaluated normally.
       :zero At least one denominator gamma factor has a pole and each numerator is finite.
       :exceptional  At least one numerator gamma factor has a pole"
+
 
   ;; true iff x isn't in the domain of gamma
   (flet ((gamma-pole-p (x)
@@ -1111,4 +1126,240 @@ Returns two values:
                 
                 (values (+ s term) 'maxima::$inf 'maxima::$polynomial_case))))
              (t nil)))
+
+(defun bf-psi (n z)
+   (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 23)))
+
+
+(defun hg-integer-a-b-large-x-polynomial-part (a b c x)
+  (let* ((aa (min a b))
+         (bb (max a b))
+         (m (maxima::$rationalize (maxima::to (- bb aa))))
+         (term (/ (gamma-quotient c m (- c a) (+ m aa))
+                  (expt (- x) aa)))
+         (sum term)
+         (compensator 0))
+
+    (flet ((next-term (q k)
+             (/ (* q
+                   (+ k aa)
+                   (+ k aa (- c) 1))
+                (* x
+                   (+ k 1)
+                   (+ k (- m) 1)))))
+
+      (dotimes (k (1- m))
+        (setq term (next-term term k))
+        (multiple-value-setq (sum compensator)
+          (kahan-add sum compensator term)))
+
+      sum)))
+
+(defun hg-integer-a-b-large-x (a b c x)
+  (hg-debug "Top of a&b integer ~%")
+  (if (and (approx-integer-p a)
+           (approx-integer-p b)
+           (> (abs x) 1))
+      (multiple-value-bind (f bits n)
+          (hg-integer-a-b-large-x-helper (min a b) (max a b) c x) ;ahh need b >  a...
+        (if f
+            (values (+ f
+                       (hg-integer-a-b-large-x-polynomial-part a b c x))
+                    bits
+                    n
+                    'maxima::$hg_a_b_integer)
+            (values nil nil nil nil)))
+      (values nil nil nil nil)))
+
+(defun hg-integer-a-b-large-x-helper (a b c x)
+  (let* ((macheps (epsilon x))
+         (m (- b a))
+
+         (term (* (expt x (- m))
+                  (gamma-quotient c 1
+                                  (+ m 1)
+                                  (- c a m))))
+
+         (w (+ (log (- x))
+               (bf-psi 0 1)
+               (bf-psi 0 (+ m 1))
+               (- (bf-psi 0 (+ a m)))
+               (- (bf-psi 0 (- c a m)))))
+
+         (summand (* term w))
+         (sum 0)
+         (compensator 0)
+
+         ;; Kahan error bookkeeping
+         (sum-abs 0)
+
+         ;; convergence bookkeeping
+         (repeat-count 0)
+         (kk 0))
+
+    ;; first term
+    (incf sum-abs (abs summand))
+
+    (multiple-value-setq (sum compensator)
+      (kahan-add sum compensator summand))
+
+    (flet ((next-term (term k)
+             (/ (* term
+                   (- (+ a m k))
+                   (+ a k m (- c) 1))
+                (* x
+                   (+ k 1)
+                   (+ k m 1))))
+
+           (next-w (w k)
+             (+ w
+                (/ 1 (+ k 1))
+                (/ 1 (+ k m 1))
+                (- (/ 1 (+ a k m)))
+                (/ 1 (- c a k m 1))))
+
+           (correct-bits (err f)
+             (let ((denom (max (abs f) macheps)))
+               (if (<= err macheps)
+                   (- (log macheps 2))
+                   (max 0
+                        (- (log (/ err denom) 2)))))))
+
+      (do ((k 0 (1+ k)))
+          ((or (>= repeat-count 3)
+               (>= k +max-series-iterations+)))
+
+        (setq kk k)
+
+        (setq term (next-term term k))
+        (setq w (next-w w k))
+
+        (setq summand (* term w))
+
+        (incf sum-abs (abs summand))
+
+        (multiple-value-setq (sum compensator)
+          (kahan-add sum compensator summand))
+
+        (if (< (abs summand)
+               (* macheps (max 1 (abs sum))))
+            (incf repeat-count)
+            (setf repeat-count 0)))
+
+      ;; safety-ceiling hit
+      (when (>= kk +max-series-iterations+)
+        (return-from hg-integer-a-b-large-x-helper
+          (values nil 0 nil)))
+
+      (let* ((prefactor (/ (expt (- x) a)
+                           (bf-gamma a)))
+
+             (series-value (* prefactor sum))
+
+             ;; Kahan/Higham absolute error estimate
+             (error-bound (* 2 macheps sum-abs))
+
+             (bits (correct-bits
+                    (* (abs prefactor) error-bound)
+                    series-value)))
+
+        (values series-value
+                107
+                ;(maxima::$round (maxima::to bits))
+                'maxima::$hg_integer_a_b
+                nil)))))
+
+;;; (values (* qqq val) bits 'maxima::$dlmf_15_15_1 nterms))))))))))
+(defun hg-integer-a-b-large-x-helper-xxx (a b c x)
+  (let* ((macheps (epsilon x))
+         (m (- b a))
+
+         (term (* (expt x (- m))
+                  (gamma-quotient c 1
+                                  (+ m 1)
+                                  (- c a m))))
+
+         (sum 0)
+         (compensator 0)
+
+         ;; Kahan error bookkeeping
+         (sum-abs 0)
+
+         ;; convergence bookkeeping
+         (repeat-count 0)
+         (kk 0)
+
+         summand)
+
+    (flet ((compute-w (k)
+             (+ (log (- x))
+                (bf-psi 0 (+ k 1))
+                (bf-psi 0 (+ k m 1))
+                (- (bf-psi 0 (+ a m k)))
+                (- (bf-psi 0 (- c a m k)))))
+
+           (next-term (term k)
+             (/ (* term
+                   (- (+ a m k))
+                   (+ a k m (- c) 1))
+                (* x
+                   (+ k 1)
+                   (+ k m 1))))
+
+           (correct-bits (err f)
+             (let ((denom (max (abs f) macheps)))
+               (if (<= err macheps)
+                   (- (log macheps 2))
+                   (max 0
+                        (- (log (/ err denom) 2)))))))
+
+      ;; k = 0 term
+      (setq summand (* term (compute-w 0)))
+
+      (incf sum-abs (abs summand))
+
+      (multiple-value-setq (sum compensator)
+        (kahan-add sum compensator summand))
+
+      (do ((k 0 (1+ k)))
+          ((or (>= repeat-count 3)
+               (>= k +max-series-iterations+)))
+
+        (setq kk k)
+
+        ;; advance to term k+1
+        (setq term (next-term term k))
+        (setq summand
+              (* term
+                 (compute-w (1+ k))))
+
+        (incf sum-abs (abs summand))
+
+        (multiple-value-setq (sum compensator)
+          (kahan-add sum compensator summand))
+
+        (if (< (abs summand)
+               (* macheps (max 1 (abs sum))))
+            (incf repeat-count)
+            (setf repeat-count 0)))
+
+      ;; safety-ceiling hit
+      (when (>= kk +max-series-iterations+)
+        (return-from hg-integer-a-b-large-x-helper-xxx
+          (values nil 0 nil)))
+
+      (let* ((prefactor (/ (expt (- x) a)
+                           (bf-gamma a)))
+
+             (series-value (* prefactor sum))
+
+             ;; Kahan/Higham absolute error estimate
+             (error-bound (* 2 macheps sum-abs))
+
+             (bits (correct-bits
+                    (* (abs prefactor) error-bound)
+                    series-value)))
+        (values series-value
+                (maxima::$round (maxima::to bits))
+                kk)))))
 
