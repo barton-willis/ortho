@@ -101,8 +101,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::gauss-series-polynomial-rational-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-large-x
-    bigfloat::hg-integer-a-b-large-x
     gauss-hg-by-nfloat
+    bigfloat::hg-integer-a-b-large-x
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
@@ -193,9 +193,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 ;; Handle recalcitrant cases such as 2F1([integer,integer],[integer], |x| > 1). It also handles polynomial cases.
 ;; For arguments outside the unit circle, this code works around cases that require http://dlmf.nist.gov/15.8.E8 
 
-;; This method works by dispatching hgfred and nfloat on that result. Possibly, I should have a method that is specialized
-;; for the polynomial cases. For now, let's go with this.
+;; This method works by dispatching hgfred and nfloat on that result.
 (defun gauss-hg-by-nfloat (a b c x)
+  (maxima::mtell "Top nfloat: a = ~M ; b = ~M c = ~M x = ~M" a b c x)
   (let* ((aa ($rationalize (maxima::to a)))
          (bb ($rationalize (maxima::to b)))
          (cc ($rationalize (maxima::to c)))
@@ -209,13 +209,27 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   (cond ((or (every #'integerp (list aa bb cc)) (and (integerp aa) (< aa 0)) (and (integerp bb) (< bb 0))) 
     (let* ((g (gensym))
            (expr ($hgfred (ftake 'mlist aa bb) (ftake 'mlist cc) g))
-           (f (ftake '$nfloat expr (ftake 'mlist (ftake 'mequal g xx)) dig))
+           (f (ignore-errors (ftake '$nfloat expr (ftake 'mlist (ftake 'mequal g xx)) dig)))
            (meth 'maxima::$hgfred_nfloat))
 
-        (if (or t (complex-number-p f #'(lambda (q) (or (floatp q) ($bfloatp q)))))
-            (values f bits meth)
-            (values nil 0  meth))))
-      (t (values nil nil nil)))))
+        (cond ((complex-number-p f #'(lambda (q) (or (floatp q) ($bfloatp q))))
+               (values f bits meth))
+
+              ;; Looks like a binary64 overflow--retry using bigfloats
+              ((and (null f) (complex-number-p x #'floatp))
+
+               (maxima::bind-fpprec maxima::$fpprec
+                 (let* ((one (bigfloat::to maxima::*bigfloatone*))
+                        (aa (* one a))
+                        (bb (* one b))
+                        (cc (* one c))
+                        (xx (* one xx))
+                        (f (gauss-hg-by-nfloat aa bb cc xx)))
+                    (if (complex-number-p f #'(lambda (q) (or (floatp q) ($bfloatp q))))
+                      (values f bits meth)
+                      (values nil nil nil)))))
+                
+              (t (values nil nil nil))))))))
 
 (in-package #:bigfloat)
 
@@ -707,9 +721,9 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 (defun bf-gamma (x)
   (bigfloat::to (maxima::ftake 'maxima::%gamma (maxima::to x))))
 
-(defun bf-log-gamma (x)
-  (let ((one (multiplicative-identity x)))
-        (bigfloat::to (maxima::ftake 'maxima::%log_gamma (maxima::to x)))))
+;(defun bf-log-gamma (x)
+;  (let ((one (multiplicative-identity x)))
+  ;      (bigfloat::to (maxima::ftake 'maxima::%log_gamma (maxima::to x)))))
 
 (defun gamma-quotient (a b c d)
   "Compute gamma(a) gamma(b)/(gamma(c) gamma(d)) and classify pole situations.
@@ -1148,6 +1162,7 @@ Returns two values:
                 (values (+ s term) 'maxima::$inf 'maxima::$polynomial_case))))
              (t nil)))
 
+#| 
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 23)))
 
@@ -1193,6 +1208,7 @@ Returns two values:
       (values nil nil nil nil)))
 
 (defun hg-integer-a-b-large-x-helper (a b c x)
+  (maxima::mtell "a = ~M ; b = ~M ; c = ~M ; x = ~M ~%" a b c x)
   (let* ((macheps (epsilon x))
          (m (- b a))
 
@@ -1289,6 +1305,7 @@ Returns two values:
                 'maxima::$hg_integer_a_b
                 nil)))))
 
+
 ;;; (values (* qqq val) bits 'maxima::$dlmf_15_15_1 nterms))))))))))
 (defun hg-integer-a-b-large-x-helper-xxx (a b c x)
   (let* ((macheps (epsilon x))
@@ -1383,3 +1400,262 @@ Returns two values:
                 (maxima::$round (maxima::to bits))
                 kk)))))
 
+(defun hg-integer-a-b-large-x-helper (a b c x)
+  (let* ((macheps (epsilon x))
+         (m (- b a))
+         (z0 (- c a m))
+
+         ;; coefficient part of DLMF 15.8.8
+         (term (* (expt x (- m))
+                  (gamma-quotient c 1
+                                  (+ m 1)
+                                  z0)))
+
+         ;; g = 1/Gamma(z)
+         (g (if (and (integerp (maxima::$rationalize (maxima::to z0)))
+                     (<= z0 0))
+                0
+                (/ (bf-gamma z0))))
+
+         ;; r = psi(z)/Gamma(z)
+         (r (if (and (integerp (maxima::$rationalize (maxima::to z0)))
+                     (<= z0 0))
+                (let ((n (- z0)))
+                  (* (if (evenp n) -1 1)
+                     (factorial n)))
+                (* g (bf-psi 0 z0))))
+
+         (sum 0)
+         (compensator 0)
+         (sum-abs 0)
+
+         (repeat-count 0)
+         (kk 0))
+
+    (flet ((next-term (q k)
+             (/ (* q
+                   (+ a m k)
+                   (+ a k m (- c) 1))
+                (* x
+                   (+ k 1)
+                   (+ k m 1))))
+
+           (correct-bits (err f)
+             (let ((denom (max (abs f) macheps)))
+               (if (<= err macheps)
+                   (- (log macheps 2))
+                   (max 0
+                        (- (log (/ err denom) 2)))))))
+
+      (do ((k 0 (1+ k)))
+          ((or (>= repeat-count 3)
+               (>= k +max-series-iterations+)))
+
+        (setq kk k)
+
+        ;; finite logarithmic factor
+
+        (let* ((regular-part
+                 (+ (log (- x))
+                    (bf-psi 0 (+ k 1))
+                    (bf-psi 0 (+ k m 1))
+                    (- (bf-psi 0 (+ a k m)))))
+
+               ;; This equals
+               ;;
+               ;; (regular-part - psi(z))
+               ;; -----------------------
+               ;;       Gamma(z)
+               ;;
+               ;; but stays finite even at poles.
+               (bracket (- (* g regular-part)
+                           r))
+
+               (summand (* term bracket)))
+
+          (incf sum-abs (abs summand))
+
+          (multiple-value-setq (sum compensator)
+            (kahan-add sum compensator summand))
+
+          (if (< (abs summand)
+                 (* macheps (max 1 (abs sum))))
+              (incf repeat-count)
+              (setf repeat-count 0)))
+
+        ;; advance coefficient recurrence
+
+        (setq term (next-term term k))
+
+        ;; advance g and r recurrences
+
+        (let* ((factor (- c a k m 1))
+               (old-g g)
+               (old-r r))
+
+          ;; r_{k+1}=(z_k-1)r_k-g_k
+          ;; g_{k+1}=(z_k-1)g_k
+
+          (setq r (- (* factor old-r)
+                     old-g))
+
+          (setq g (* factor old-g))))
+
+      (when (>= kk +max-series-iterations+)
+        (return-from hg-integer-a-b-large-x-helper
+          (values nil 0 nil)))
+
+      (let* ((prefactor (/ (expt (- x) a)
+                           (bf-gamma a)))
+
+             (series-value (* prefactor sum))
+
+             ;; Higham/Kahan bound
+
+             (error-bound (* 2 macheps sum-abs))
+
+             (bits
+               (correct-bits
+                 (* (abs prefactor) error-bound)
+                 series-value)))
+
+        (values series-value
+                (maxima::$round (maxima::to bits))
+                'maxima::$hg_integer_a_b
+                nil)))))
+
+;;;;;;;;;;;;;;;;;;;;;
+(defun factorial (x)
+  (bf-gamma (+ x 1)))
+
+(defun hg-integer-a-b-large-x-helper (a b c x)
+
+  (let* ((macheps (epsilon x))
+
+         (m (- b a))
+         (z0 (- c a m))
+
+         ;; Integer value of z0 when applicable.
+         (z0-int (maxima::$rationalize (maxima::to z0)))
+
+         (z0-pole-p
+           (and (integerp z0-int)
+                (<= z0-int 0)))
+
+         ;; coefficient part of DLMF 15.8.8
+
+         (term (* (expt x (- m))
+                  (gamma-quotient c 1
+                                  (+ m 1)
+                                  z0)))
+
+         ;; g_k = 1/Gamma(z_k)
+
+         (g (if z0-pole-p
+                0
+                (/ (bf-gamma z0))))
+
+         ;; r_k = psi(z_k)/Gamma(z_k)
+
+         (r (if z0-pole-p
+                (let ((n (- z0-int)))
+                  (* (if (evenp n) -1 1)
+                     (factorial n)))
+                (* g (bf-psi 0 z0))))
+
+         (sum 0)
+         (compensator 0)
+         (sum-abs 0)
+
+         (repeat-count 0)
+         (kk 0))
+
+    (flet ((next-term (q k)
+             (/ (* q
+                   (+ a m k)
+                   (+ a k m (- c) 1))
+                (* x
+                   (+ k 1)
+                   (+ k m 1))))
+
+           (correct-bits (err f)
+             (let ((denom (max (abs f) macheps)))
+               (if (<= err macheps)
+                   (- (log macheps 2))
+                   (max 0
+                        (- (log (/ err denom) 2)))))))
+
+      (do ((k 0 (1+ k)))
+          ((or (>= repeat-count 3)
+               (>= k +max-series-iterations+)))
+
+        (setq kk k)
+
+        ;; finite logarithmic factor
+
+        (let* ((regular-part
+                 (+ (log (- x))
+                    (bf-psi 0 (+ k 1))
+                    (bf-psi 0 (+ k m 1))
+                    (- (bf-psi 0 (+ a k m)))))
+
+               ;; (regular-part - psi(z))/Gamma(z)
+               ;; evaluated in a form that remains finite at poles.
+
+               (bracket (- (* g regular-part)
+                           r))
+
+               (summand (* term bracket)))
+
+          (incf sum-abs (abs summand))
+
+          (multiple-value-setq (sum compensator)
+            (kahan-add sum compensator summand))
+
+          (if (< (abs summand)
+                 (* macheps (max 1 (abs sum))))
+              (incf repeat-count)
+              (setf repeat-count 0)))
+
+        ;; advance coefficient recurrence
+
+        (setq term (next-term term k))
+
+        ;; advance g and r recurrences
+
+        (let* ((factor (- c a k m 1))
+               (old-g g)
+               (old-r r))
+
+          ;; r_{k+1} = (z_k - 1) r_k - g_k
+          ;; g_{k+1} = (z_k - 1) g_k
+
+          (setq r (- (* factor old-r)
+                     old-g))
+
+          (setq g (* factor old-g))))
+
+      (when (>= kk +max-series-iterations+)
+        (return-from hg-integer-a-b-large-x-helper
+          (values nil 0 nil)))
+
+      (let* ((prefactor (/ (expt (- x) a)
+                           (bf-gamma a)))
+
+             (series-value (* prefactor sum))
+
+             ;; Higham/Kahan error estimate
+
+             (error-bound (* 2 macheps sum-abs))
+
+             (bits
+               (correct-bits
+                (* (abs prefactor) error-bound)
+                series-value)))
+
+        (values series-value
+                (maxima::$round (maxima::to bits))
+                'maxima::$hg_integer_a_b
+                nil)))))
+
+                |#
