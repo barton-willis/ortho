@@ -681,6 +681,8 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (setf hs h1)
         (setf h1 (next-h k h0 h1))
         (setf h0 hs)
+
+       ;;; (maxima::mtell "h0 = ~M ; h1 = ~M ~%" h0 h1)
         (setf p1 (next-cf k p1))
         (setf term-val (* p1 h1))
         ;; accumulate the sum of the absolute values of the real & imaginary parts
