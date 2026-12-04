@@ -102,7 +102,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::f21-numeric
     bigfloat::gauss-hg-large-x
     gauss-hg-by-nfloat
-    bigfloat::hg-integer-a-b-large-x
+    ;bigfloat::hg-integer-a-b-large-x
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
@@ -195,7 +195,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 ;; This method works by dispatching hgfred and nfloat on that result.
 (defun gauss-hg-by-nfloat (a b c x)
-  (maxima::mtell "Top nfloat: a = ~M ; b = ~M c = ~M x = ~M" a b c x)
   (let* ((aa ($rationalize (maxima::to a)))
          (bb ($rationalize (maxima::to b)))
          (cc ($rationalize (maxima::to c)))
@@ -211,21 +210,17 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
            (expr ($hgfred (ftake 'mlist aa bb) (ftake 'mlist cc) g))
            (f (ignore-errors (ftake '$nfloat expr (ftake 'mlist (ftake 'mequal g xx)) dig)))
            (meth 'maxima::$hgfred_nfloat))
-
-        (cond ((complex-number-p f #'(lambda (q) (or (floatp q) ($bfloatp q))))
-               (values f bits meth))
-
+        (cond (f
+               (values (bigfloat::to f) bits meth))
               ;; Looks like a binary64 overflow--retry using bigfloats
-              ((and (null f) (complex-number-p x #'floatp))
-
-               (maxima::bind-fpprec maxima::$fpprec
-                 (let* ((one (bigfloat::to maxima::*bigfloatone*))
-                        (aa (* one a))
-                        (bb (* one b))
-                        (cc (* one c))
-                        (xx (* one xx))
+              ((and (null f) (< (* 2 $fpprec) $max_fpprec))
+               (bind-fpprec (* 2 $fpprec)
+                 (let* ((aa ($bfloat a))
+                        (bb ($bfloat b))
+                        (cc ($bfloat c))
+                        (xx ($bfloat xx))
                         (f (gauss-hg-by-nfloat aa bb cc xx)))
-                    (if (complex-number-p f #'(lambda (q) (or (floatp q) ($bfloatp q))))
+                    (if f
                       (values f bits meth)
                       (values nil nil nil)))))
                 
