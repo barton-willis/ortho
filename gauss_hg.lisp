@@ -873,7 +873,10 @@ Returns two values:
                                   (epsilon value)))
                           2))))))
 
-    (values value correct-bits 'maxima::$hg_connection_id)))
+    (values value 
+       (maxima::make-hg-info
+        :bits  correct-bits 
+        :method 'maxima::$hg_connection_id))))
 
 (in-package :bigfloat)
 (defun hg-connection-inverse (a b c x)
@@ -900,24 +903,24 @@ Returns two values:
         ;; First contribution.
         (unless (eq A-status :zero)
           (setf coeff1 (* A1 (expt (- x) (- a))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric a
                            (+ a 1 (- c))
                            (+ a 1 (- b))
                            z)
             (setf f1 ff
-                  bits1 bb)))
+                  bits1 (maxima::hg-info-bits info))))
 
         ;; Second contribution.
         (unless (eq B-status :zero)
           (setf coeff2 (* B1 (expt (- x) (- b))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric b
                            (+ b 1 (- c))
                            (+ b 1 (- a))
                            z)
             (setf f2 ff
-                  bits2 bb)))
+                  bits2 (maxima::hg-info-bits info))))
 
         (inner-product-with-error-estimate
          coeff1 coeff2
@@ -948,24 +951,24 @@ Returns two values:
         ;; First contribution.
         (unless (eq A-status :zero)
           (setf coeff1 A1)
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric a
                            b
                            (+ a b (- c) 1)
                            w)
             (setf f1 ff
-                  bits1 bb)))
+                  bits1 (maxima::hg-info-bits info))))
 
         ;; Second contribution.
         (unless (eq B-status :zero)
           (setf coeff2 (* B1 (expt w (+ c (- a) (- b)))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric (- c a)
                            (- c b)
                            (+ (- c) a b 1)
                            w)
             (setf f2 ff
-                  bits2 bb)))
+                  bits2 (maxima::hg-info-bits info))))
 
         (inner-product-with-error-estimate
          coeff1 coeff2
@@ -996,24 +999,24 @@ Returns two values:
         ;; First contribution.
         (unless (eq A-status :zero)
           (setf coeff1 (* A1 (expt z (- a))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric a
                            (+ a 1 (- c))
                            (+ a b (- c) 1)
                            w)
             (setf f1 ff
-                  bits1 bb)))
+                  bits1 (maxima::hg-info-bits info))))
 
         ;; Second contribution.
         (unless (eq B-status :zero)
           (setf coeff2 (* B1 (expt z (- a c)) (expt (- 1 z) (- c a b))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric (- c a)
                            (- 1 a)
                            (+ 1 (- c a b))
                            w)
             (setf f2 ff
-                  bits2 bb)))
+                  bits2 (maxima::hg-info-bits info))))
 
         (inner-product-with-error-estimate
          coeff1 coeff2
@@ -1044,31 +1047,29 @@ Returns two values:
         ;; First contribution.
         (unless (eq A-status :zero)
           (setf coeff1 (* A1 (expt (- 1 z) (- a))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric a
                            (- c b)
                            (+ a (- b) 1)
                            w)
             (setf f1 ff
-                  bits1 bb)))
+                  bits1 (maxima::hg-info-bits info))))
 
         ;; Second contribution.
         (unless (eq B-status :zero)
           (setf coeff2 (* B1 (expt (- 1 z) (- b))))
-          (multiple-value-bind (ff bb)
+          (multiple-value-bind (ff info)
               (f21-numeric b
                            (- c a)
                            (+ b (- a) 1)
                            w)
             (setf f2 ff
-                  bits2 bb)))
+                  bits2 (maxima::hg-info-bits info))))
 
         (inner-product-with-error-estimate
          coeff1 coeff2
          f1 f2
          bits1 bits2)))))
-
-
 
 ;;;Power series centered at zero--I hope this isn't needed.
 
