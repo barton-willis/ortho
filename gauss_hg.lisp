@@ -31,6 +31,20 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (in-package :maxima)
 
+;; An evaluation method returns some metadata in a structure, possibly including 
+;;   (a) bits, the estimated number of bits in the result that are accurate
+;;   (b) terms, the number of terms summed to find the result
+;;   (c) method, the method used to find the value
+;;   (d) estimated-error, an estimate for the absolute error in the result
+;;   (e) notes, miscellaneous 
+(defstruct hg-info
+  bits
+  terms
+  method
+  estimated-error
+  transformation
+  notes)
+
 (defmvar $hg_bits nil
 "Estimated number of correct bits in the result of the most recent gauss_hg computation."
  :properties ((assign 'neverset)))
@@ -123,56 +137,78 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defmfun $gauss_hg (a b c x)
   ;; Check for a domain error.
   (when (hg-denominator-pole-p a b c)
-    (merror (intl:gettext "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.") a b c x c))
+    (merror
+     (intl:gettext
+      "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.")
+     a b c x c))
 
   (when (not (and (complex-number-p a #'$numberp)
                   (complex-number-p b #'$numberp)
                   (complex-number-p c #'$numberp)
                   (complex-number-p x #'$numberp)))
-      (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M ~%") a b c x))            
+    (merror
+     (intl:gettext
+      "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%")
+     a b c x))
 
   (let* ((one (multiplicative-identity a b c x))
          (depth 0)
          (xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
+
+         ;; Requested precision in BITS.
          (requested-bits
-           (cond (($bfloatp xr) fpprec)
-                 (($ratnump xr) fpprec)
+           (cond (($bfloatp xr)
+                  (digits-to-bits fpprec))
+                 (($ratnump xr)
+                  (digits-to-bits fpprec))
                  (t
-                   (float-digits xr)))))
+                  (float-digits xr)))))
 
     (labels
         ((try-precision (prec)
+
            (when (> prec (digits-to-bits $max_fpprec))
-             (merror "Unable to evaluate to requested number of digits"))
+             (merror
+              "gauss_hg exceeded max_fpprec while attempting adaptive evaluation"))
 
            (bind-fpprec (bits-to-digits prec)
 
-             ;; Re-coerce at the new precision.
+             ;; Re-coerce at the current working precision.
+
              (let* ((aa (bigfloat::to (orthopoly-number-coerce a one)))
                     (bb (bigfloat::to (orthopoly-number-coerce b one)))
                     (cc (bigfloat::to (orthopoly-number-coerce c one)))
                     (xx (bigfloat::to (orthopoly-number-coerce x one))))
 
-               (multiple-value-bind (f bits method N)
+               (multiple-value-bind (f info)
                    (gauss-hg-dispatch aa bb cc xx)
 
-                 (if (>= bits requested-bits)
+                 (let ((bits   (if info (hg-info-bits info) 0))
+                       (method (and info (hg-info-method info)))
+                       (n      (and info (hg-info-terms info))))
 
-                     (progn
-                       (setq $hg_bits (maxima::to bits))
-                       (setq $hg_method method)
-                       (setq $hg_terms N)
-                       (setq $hg_work_bits fpprec)
-                       (setq $hg_precision_depth depth)
-                       ;; Round result to original precision.
-                       (bind-fpprec (bits-to-digits requested-bits)
-                         (maxima::to (bigfloat::to f))))
+                   (if (and f
+                            (>= bits requested-bits))
 
-                     (try-precision 
-                       (progn 
-                          (setq one ($bfloat one))
-                          (incf depth 1)
-                          (max (* 2 prec) (+ requested-bits 32))))))))))
+                       ;; Success
+
+                       (progn
+                         (setq $hg_bits bits)
+                         (setq $hg_method method)
+                         (setq $hg_terms n)
+                         (setq $hg_work_bits prec)
+                         (setq $hg_precision_depth depth)
+                         ;; Round back to the user's requested precision.
+                         (bind-fpprec
+                             (bits-to-digits requested-bits)
+                           (maxima::to (bigfloat::to f))))
+                       ;; Retry at higher precision.
+                       (progn
+                         (setq one ($bfloat one))
+                         (incf depth)
+                         (try-precision
+                          (max (* 2 prec)
+                               (+ requested-bits 32)))))))))))
 
       (try-precision requested-bits))))
 
@@ -388,12 +424,22 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
                 (multiple-value-bind (f bits nterms)
                     (ignore-errors (f21-numeric-helper aa bb cc xx zz rr))
 
-                (cond (f (values (* qqq f) bits 'maxima::$dlmf_15_15_1 nterms)) ; maybe check for nan, ...?
+                (cond (f (values (* qqq f) 
+                         (maxima::make-hg-info
+                           :bits bits
+                           :terms nterms
+                           :method 'maxima::$dlmf_15_15_1
+                           :transformation transform)))
+                     
                       ((and (floatp (realpart x)) (< maxima::fpprec maxima::$max_fpprec))
                        (maxima::bind-fpprec (float-digits 1.0)
                           (let ((one (bigfloat::to maxima::*bigfloatone*)))
                              (f21-numeric (* one a) (* one b) (* one c) (* one x)))))
-                      (t (values nil))))))))))))
+
+                      (t (values nil
+                           (maxima::make-hg-info
+                              :method 'maxima::$dlmf_15_15_1
+                              :notes 'maxima::$method_failed)))))))))))))
 
 (defun map-abs-onto-complex (x)
   (complex (abs (realpart x)) (abs (imagpart x))))
