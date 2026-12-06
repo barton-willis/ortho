@@ -1268,25 +1268,44 @@ Returns two values:
              :method 'maxima::$hg_a_b_integer))))
 
 (defun hg-integer-a-b-large-x-polynomial-part (a b c x)
-  (let* ((m (bigfloat::to (maxima::$rationalize (maxima::to (- b a)))))
-         (bfm (- b a)))
-    (when (zerop m) ; empty sum, return 0
-      (return-from hg-integer-a-b-large-x-polynomial-part 0))
 
-    (let* ((term (/ (gamma-quotient c bfm (- c a) (+ a bfm)) (expt (- x) a)))
-           (sum term))
+  (let* ((m   (bigfloat::to (maxima::$rationalize (maxima::to (- b a)))))
+         (bfm (- b a)))
+
+    (when (zerop m)
+      (return-from hg-integer-a-b-large-x-polynomial-part
+        (values 0 0)))
+
+    (let* ((term (/ (gamma-quotient c bfm (- c a) (+ a bfm))
+                    (expt (- x) a)))
+           (sum term)
+           (comp 0)
+           (sum-abs (abs term)))
+
       (flet ((next-term (q k)
                (/ (* q
-                     (+ k a
+                     (+ k a)
                      (+ k a (- c) 1))
                   (* x
                      (+ k 1)
-                     (+ k (- bfm) 1))))))
-        ;; k=0 produces summand(1) and k=m-2 produces summand(m-1)
+                     (+ k (- bfm) 1)))))
+
+        ;; k=0 produces summand(1)
+        ;; k=m-2 produces summand(m-1)
+
         (dotimes (k (1- m))
+
           (setq term (next-term term k))
-          (setq sum (+ sum term)))
-        sum))))
+
+          (setq sum-abs (+ sum-abs (abs term)))
+
+          (multiple-value-bind (new-sum new-comp y-val)
+              (kahan-add sum comp term)
+            (declare (ignore y-val))
+            (setq sum new-sum)
+            (setq comp new-comp)))
+
+        (values sum sum-abs)))))
 
 ;; Sum(cf(k) w(k),k,0,inf)
 (defun hg-integer-a-b-large-x-helper (a b c x)
