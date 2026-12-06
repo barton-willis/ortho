@@ -587,115 +587,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
   (* (epsilon x)
      (runner-mag x)))
 
-;;; ----------------------------------------------------------------------
-;;; RUNERR -- value with a running absolute error estimate.
-;;;
-;;; A RUNERR object represents
-;;;
-;;;     value ± error
-;;;
-;;; where ERROR is a conservative absolute error bound satisfying
-;;;
-;;;     |true-value - value| <= error.
-;;;
-;;; Design choices:
-;;;
-;;;   1. ERROR is an absolute error, not a relative error.
-;;;   2. Errors are propagated using first-order forward analysis.
-;;;   3. A roundoff term is added at every arithmetic operation.
-;;;   4. Complex magnitudes are measured using MAP-ABS-ONTO-COMPLEX.
-;;;   5. RUNERR estimates errors in term generation. Summation errors
-;;;      are handled separately by Kahan summation.
-;;;
-;;; Reliability is preferred over speed. Conservative error estimates
-;;; are acceptable if they occasionally trigger unnecessary
-;;; reevaluation at higher precision.
-;;; ----------------------------------------------------------------------
-#| 
-(defstruct (runerr
-             (:constructor make-runerr (value error)))
-  value
-  error)
-
-(defun runner-exact (x)
-  (make-runerr x 0))
-
-(defun runner+ (x y)
-  "Addition with propagated absolute error."
-  (let* ((vx (runerr-value x))
-         (vy (runerr-value y))
-         (v (+ vx vy))
-         (e (+ (runerr-error x)
-               (runerr-error y)
-               (runner-roundoff v))))
-    (make-runerr v e)))
-
-(defun runner- (x y)
-  "Subtraction with propagated absolute error."
-  (let* ((vx (runerr-value x))
-         (vy (runerr-value y))
-         (v (- vx vy))
-         (e (+ (runerr-error x)
-               (runerr-error y)
-               (runner-roundoff v))))
-    (make-runerr v e)))
-
-(defun runner* (x y)
-  "Multiplication with propagated absolute error."
-  (let* ((vx (runerr-value x))
-         (vy (runerr-value y))
-         (ex (runerr-error x))
-         (ey (runerr-error y))
-         (v (* vx vy))
-         (e (+ (* (runner-mag vy) ex)
-               (* (runner-mag vx) ey)
-               (* ex ey)
-               (runner-roundoff v))))
-    (make-runerr v e)))
-
-(defun runner/ (x y)
-  "Division with propagated absolute error."
-  (let* ((vx (runerr-value x))
-         (vy (runerr-value y))
-         (ex (runerr-error x))
-         (ey (runerr-error y))
-         (den (- (runner-mag vy) ey)))
-    (cond
-      ((<= den 0)
-       (error "RUNNER/: denominator uncertainty includes zero"))
-      (t
-       (let* ((v (/ vx vy))
-              (e (+ (/ ex den)
-                    (/ (* (runner-mag vx) ey)
-                       (* den den))
-                    (runner-roundoff v))))
-         (make-runerr v e))))))
-
-(defun runner-scale (a x)
-  "Multiply by an exact scalar."
-  (let* ((vx (runerr-value x))
-         (ex (runerr-error x))
-         (v (* a vx))
-         (e (+ (* (runner-mag a) ex)
-               (runner-roundoff v))))
-    (make-runerr v e)))
-
-(defun runner-negate (x)
-  "Negation."
-  (make-runerr (- (runerr-value x))
-               (runerr-error x)))
-|#
-#|
-(defun next-h (k q0 q1)
-  (runner/
-   (runner+
-    (runner-scale (* (+ k 1) w1) q0)
-    (runner-scale (+ w3 (* k w4)) q1))
-   (runner-exact (+ k cp1))))
-
- |#
-
-;;;;;;;;;;;;;;;;;;;;;;
 (defconstant +max-series-iterations+ 1000000
   "Hard safety ceiling to prevent infinite loops in numerical series.")
 
@@ -1373,7 +1264,7 @@ Returns two values:
              (error-bound-imag (* 2 macheps (imagpart sum-abs)))
              (bits (min 
                      (correct-bits error-bound-real (realpart sum))
-                      (correct-bits error-bound-imag (imagpart sum)))))
+                     (correct-bits error-bound-imag (imagpart sum)))))
 
         ;; Ensure we didn't bail out purely due to hitting the safety ceiling. Should never happen.
 
