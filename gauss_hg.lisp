@@ -31,19 +31,19 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (in-package :maxima)
 
-;; An evaluation method returns some metadata in a structure, possibly including 
+;; An evaluation method returns metadata in a structure, possibly including 
 ;;   (a) bits, the estimated number of bits in the result that are accurate
 ;;   (b) terms, the number of terms summed to find the result
 ;;   (c) method, the method used to find the value
 ;;   (d) estimated-error, an estimate for the absolute error in the result
 ;;   (e) notes, miscellaneous 
-(defstruct hg-info
-  bits
-  terms
-  method
-  estimated-error
-  transformation
-  notes)
+  (defstruct hg-info
+  bits               ; estimated accurate bits
+  terms              ; number of terms summed
+  method             ; symbol naming method
+  estimated-error    ; absolute error estimate
+  transformation     ; transformation applied
+  notes)             ; list of miscellaneous notes
 
 (defmvar $hg_bits nil
 "Estimated number of correct bits in the result of the most recent gauss_hg computation."
@@ -129,10 +129,10 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defun gauss-hg-dispatch (a b c x)
 "Evaluate the Gauss hypergeometric function 2F1(a,b;c;x) by dispatching to the methods listed in *gauss-hg-methods*."
   (dolist (method *gauss-hg-methods*)
-    (multiple-value-bind (f bits method N)
+    (multiple-value-bind (f info)
         (funcall method a b c x)
       (when f
-        (return (values f bits method N))))))
+        (return (values f info))))))
 
 (defmfun $gauss_hg (a b c x)
   ;; Check for a domain error.
@@ -257,10 +257,19 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                         (xx ($bfloat xx))
                         (f (gauss-hg-by-nfloat aa bb cc xx)))
                     (if f
-                      (values f bits meth)
-                      (values nil nil nil)))))
+                      (values f 
+                        (maxima::make-hg-info
+                          :bits bits
+                          :method meth))
+                      (values nil 
+                         (maxima::make-hg-info
+                           :bits 0
+                           :method meth))))))
                 
-              (t (values nil nil nil))))))))
+              (t (values nil 
+                  (maxima::make-hg-info
+                    :bits 0
+                    :method meth)))))))))
 
 (in-package #:bigfloat)
 
@@ -307,7 +316,11 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
             (t nil))))
 
-    (values f (if f bits 0) 'maxima::$elementary)))
+    (values f 
+       (maxima::make-hg-info
+                           :bits (if f bits 0)
+                           :terms nil
+                           :method 'maxima::$elementary))))
 
 
 (defun choose-z (x)
@@ -373,7 +386,10 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (choose-z (bigfloat::to x))
 
     (when (> expo-rate 0.9999)
-       (return-from f21-numeric (values nil 0)))
+       (return-from f21-numeric (values nil 
+          (maxima::make-hg-info
+            :bits 0
+            :method 'maxima::$dlmf_15_15_1))))
 
       (let ((z-pfaff (choose-z (bigfloat::to x-pfaff))))
 
@@ -1123,7 +1139,11 @@ Returns two values:
 
   (when (or (< (abs x) 1) (and (integerp a) (integerp b) (integerp c)))
     (return-from gauss-hg-large-x
-      (values nil 0 'gauss-hg-large-x)))
+      (values nil 
+          (maxima::make-hg-info
+              :bits 0
+              :method 'maxima::$gauss_large_x))))
+
 
   (let* ((candidates nil))
 
@@ -1145,7 +1165,11 @@ Returns two values:
       (:reflect             (hg-connection-reflect a b c x))
       (:one-minus-inverse   (hg-connection-one-minus-inverse a b c x))
       (:inverse-of-one-minus (hg-connection-inverse-of-one-minus a b c x)) 
-      ((otherwise (values nil 0 'gauss-hg-large-x)))))))
+      ((otherwise (values nil 
+          (maxima::make-hg-info
+                           :bits 0
+                           :method 'maxima::$gauss_large_x))))))))
+
 
 
 (in-package :maxima)
@@ -1208,8 +1232,15 @@ Returns two values:
                  (setq s (+ s term))
                  (setq term (next-cf term k)))
                 
-                (values (+ s term) 'maxima::$inf 'maxima::$polynomial_case))))
-             (t nil)))
+                (values (+ s term) 
+                    (maxima::make-hg-info
+                           :bits 'maxima::$inf
+                           :terms n
+                           :method 'maxima::$polynomial_case)))))
+             (t 
+                (values nil 
+                    (maxima::make-hg-info
+                      :bits 0)))))
 
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
@@ -1224,9 +1255,14 @@ Returns two values:
              (+ 
                (hg-integer-a-b-large-x-polynomial-part aa bb c x)
                (hg-integer-a-b-large-x-helper aa bb c x))
-              56
-              nil
-              'maxima::$hg_a_b_integer))))
+
+              (maxima::make-hg-info
+                :bits 52 ;fake
+                :method 'maxima::$hg_a_b_integer)))
+        (values nil 
+           (maxima::make-hg-info
+             :bits 0
+             :method 'maxima::$hg_a_b_integer))))
 
 (defun hg-integer-a-b-large-x-polynomial-part (a b c x)
   (let* ((m (bigfloat::to (maxima::$rationalize (maxima::to (- b a)))))
