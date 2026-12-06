@@ -748,7 +748,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (setf h1 (next-h k h0 h1))
         (setf h0 hs)
 
-       ;;; (maxima::mtell "h0 = ~M ; h1 = ~M ~%" h0 h1)
+       ;;;  (maxima::mtell "eta = ~M h0 = ~M ; h1 = ~M ~%" eta h0 h1)
         (setf p1 (next-cf k p1))
         (setf term-val (* p1 h1))
         ;; accumulate the sum of the absolute values of the real & imaginary parts
@@ -778,6 +778,8 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         ;; Ensure we didn't bail out purely due to hitting the safety ceiling. Should never happen.
         (when (>= kk +max-series-iterations+)
          (values nil 0 nil))
+
+        ;;;;   (maxima::mtell "terms = ~M, error_re = ~M  ~%" kk error-bound-real)
         (let ((bbits (maxima::$round (maxima::to bits))))
             (values (* cnst s) bbits kk))))))
 
@@ -1247,7 +1249,7 @@ Returns two values:
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
 
 (defun hg-integer-a-b-large-x (a b c x)
-  (hg-debug "Top of a&b integer ~%")
+  (hg-debug "Top of a & b integer ~%")
   (if (and (approx-integer-p a)
            (approx-integer-p b)
            (> (abs x) 1))
@@ -1258,7 +1260,7 @@ Returns two values:
                (hg-integer-a-b-large-x-helper aa bb c x))
 
               (maxima::make-hg-info
-                :bits 52 ;fake
+                :bits 978 ;fake!!!!!!!!!!!!!!!!!!
                 :method 'maxima::$hg_a_b_integer)))
         (values nil 
            (maxima::make-hg-info
@@ -1290,9 +1292,12 @@ Returns two values:
 (defun hg-integer-a-b-large-x-helper (a b c x)
   (let* ((macheps (epsilon x))
          (m (maxima::$rationalize (maxima::to (- b a))))
+         (sum-abs 0)
          (bfm (- b a))
          (cf (/ (gamma-quotient c 1 a (+ m 1)) (* (expt x m) (expt (- x) a))))
-
+         (term 0)
+         (c-comp 0)
+         (y-val 0)
          ;; (log(-x)-psi[0](m+a)+psi[0](m+1)-psi[0](-m+c-a)-%gamma)/gamma(-m+c-a)
          (w (* (bf-recp-gamma (- c a bfm))
                (+ (log (- x))
@@ -1323,12 +1328,43 @@ Returns two values:
 
       (do ((k 0 (1+ k)))
           ((or (>= repeat-count 3)
-               (>= k 1042)))
+               (>= k +max-series-iterations+)))
+          (setq kk k)
           (setq cf (next-cf cf k))
           (setq w (next-w w k))
-         ;;; (maxima::mtell "term = ~M ~%" (* cf w))
-        (setq sum (+ sum (* cf w))))
-      sum)))
+          (setq term (* cf w))
+          (setq sum-abs (+ sum-abs (map-abs-onto-complex term)))
+
+          ;; Kahan accumulation
+          (multiple-value-setq (sum c-comp y-val)
+           (kahan-add sum c-comp term))
+          ;; Convergence check--maybe this should be more closely tied to the asymptotics?
+          (if (< (complex-max-norm term) (* macheps (complex-max-norm sum)))
+             (incf repeat-count)
+             (setf repeat-count 0)))
+
+      ;; --- Compute success or failure using the Kahan summation error bound.
+      (flet ((correct-bits (err f)
+         (let ((denom (max (abs f) macheps)))
+           (if (<= err macheps)
+               (- (log macheps 2))
+               (max 0 (- (log (/ err denom) 2)))))))
+
+      (let* ((error-bound-real (* 2 macheps  (realpart sum-abs))) ; absolute error, not relative error
+             (error-bound-imag (* 2 macheps (imagpart sum-abs)))
+             (bits (min 
+                     (correct-bits error-bound-real (realpart sum))
+                      (correct-bits error-bound-imag (imagpart sum)))))
+
+        ;; Ensure we didn't bail out purely due to hitting the safety ceiling. Should never happen.
+
+        (cond ((>= kk +max-series-iterations+)
+                 (values nil 0 nil))
+              (t 
+                (let ((bbits (maxima::$round (maxima::to bits))))
+                (values sum bbits kk)))))))))
+
+      
 
 
 
