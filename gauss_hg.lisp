@@ -201,7 +201,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                          ;; Round back to the user's requested precision.
                          (bind-fpprec
                              (bits-to-digits requested-bits)
-                           (maxima::to (bigfloat::to f))))
+                             (maxima::to f)))
                        ;; Retry at higher precision.
                        (progn
                          (setq one ($bfloat one))
@@ -292,20 +292,18 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                   maxima::fpprec))
         (f
           (cond
-            ((equal a c) (expt (- 1 x) (- b)))
-            ((equal b c) (expt (- 1 x) (- a)))
+            ((and (equal a c) (/= x 1)) (expt (- 1 x) (- b)))
+            ((and (equal b c) (/= x 1)) (expt (- 1 x) (- a)))
 
             ;; Gauss theorem
-            ((and (= x 1)
-                  (> (realpart (- c a b)) 0))
+            ((and (= x 1) (> (realpart (- c a b)) 0))
              (gamma-quotient c (- c a b) (- c a) (- c b)))
 
             ((and (= x 1) (<= (realpart (- c a b)) 0))
              'maxima::$inf)
 
             ;; Kummer theorem
-            ((and (= x -1)
-                  (equal c (+ 1 a (- b))))
+            ((and (= x -1) (equal c (+ 1 a (- b))))
              (gamma-quotient
               (+ 1 a (- b))
               (+ 1 (/ a 2))
@@ -319,7 +317,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     (values f 
        (maxima::make-hg-info
                            :bits (if f bits 0)
-                           :terms nil
+                           :estimated-error (* 8 (epsilon x))
                            :method 'maxima::$elementary))))
 
 
@@ -664,7 +662,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
              (error-bound-imag (* 2 macheps (imagpart sum-abs)))
              (bits (min 
                      (correct-bits error-bound-real (realpart s))
-                      (correct-bits error-bound-imag (imagpart s)))))
+                     (correct-bits error-bound-imag (imagpart s)))))
 
         ;; Ensure we didn't bail out purely due to hitting the safety ceiling. Should never happen.
         (when (>= kk +max-series-iterations+)
