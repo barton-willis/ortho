@@ -96,16 +96,25 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
      (declare (ignore z))
     (maxima::to r)))
 
-;; (b) needs protection against c a negative integer.
-;; (b) should detect some special cases and dispatch specialized code
+(defun fp-integer-p (x)
+  (integerp (maxima::$rationalize (maxima::to x))))
+
+(defun not-negative-fp-integer-p (x)
+  (or (not (fp-integer-p x)) (> x 0)))
+
+(defun guass-hg-parameters-ok (a b c)
+    (not-negative-fp-integer-p c)
+    (or 
+      (and (fp-integer-p a) (> a c))
+      (and (fp-integer-p b) (> b c))))
 
 (defun terminating-before-pole-p (u c)
-  (and (integerp u)
+  (and (fp-integer-p u)
        (<= u 0)
-       (< (- u) (- 1 c))))
+       (<= (- u) (- c))))
 
 (defun hg-denominator-pole-p (a b c)
-  (and (integerp c)
+  (and (fp-integer-p c)
        (<= c 0)
        (not (or (terminating-before-pole-p a c)
                 (terminating-before-pole-p b c)))))
@@ -188,7 +197,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                        (n      (and info (hg-info-terms info))))
 
                    (if (and f
-                            (>= bits requested-bits))
+                            (or (eq bits 'maxima::$inf) (>= bits requested-bits)))
 
                        ;; Success
 
@@ -290,24 +299,32 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   (let ((x (maxima::to (realpart z))))
       (cond ((maxima::$bfloatp x) (car (last (car x))))
             (t (float-digits 1.0d0)))))
-  
+
+(defun not-negative-integer-p (x)
+  (not (and (integerp x) (<= x 0))))
+
 ;; check for special cases. I could special case 2f1(1,1,2,x) = -log(1-x)/x, but I'd need something like
 ;; nfloat to evaluate -log(1-x)/x (when x is near zero). So let's not do that.
 (defun gauss-hg-elementary-case (a b c x)
   (let ((bits (bits-in-number x))
         (f
           (cond
+            ((zerop x) 1)
+
             ((and (equal a c) (/= x 1)) (expt (- 1 x) (- b))) ; https://dlmf.nist.gov/15.4#E6
+
             ((and (equal b c) (/= x 1)) (expt (- 1 x) (- a))) ; https://dlmf.nist.gov/15.4#E6
 
-            ;; Gauss theorem
-            ((and (= x 1) (> (realpart (- c a b)) 0))
-             (gamma-quotient c (- c a b) (- c a) (- c b)))
+            ;; Gauss theorem (http://dlmf.nist.gov/15.4.E20) & Chu-Vandermonde (https://dlmf.nist.gov/15.4#E24)
+            ((and (= x 1) 
+                  (not-negative-integer-p c)
+                  (not-negative-integer-p (- c a b))
+                  (or (> (realpart (- c a b)) 0)
+                              (and (integerp a) (<= a 0))
+                              (and (integerp b) (<= b 0))))
+               (gamma-quotient c (- c a b) (- c a) (- c b)))
 
-            ((and (= x 1) (<= (realpart (- c a b)) 0))
-             'maxima::$inf)
-
-            ;; Kummer theorem
+            ;; Kummer theorem (https://dlmf.nist.gov/15.4#E26)
             ((and (= x -1) (equal c (+ 1 a (- b))))
              (gamma-quotient
               (+ 1 a (- b))
@@ -315,14 +332,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
               (+ 1 a)
               (+ 1 (/ a 2) (- b))))
 
-            ((zerop x) 1)
-
             (t nil))))
 
     (values f 
        (maxima::make-hg-info
                            :bits (if f bits 0)
-                           :estimated-error (* 8 (epsilon x))
+                           :estimated-error (and f (* 8 (epsilon x)))
                            :method 'maxima::$elementary))))
 
 
