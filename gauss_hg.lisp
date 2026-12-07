@@ -285,11 +285,16 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defmethod epsilon ((x cl:complex))
   (epsilon (cl:realpart x)))
 
-;; check for special cases
+;; When z is a Maxima rational, this returns the bits in a binary64. Maybe that could be reconsidered.
+(defun bits-in-number (z)
+  (let ((x (maxima::to (realpart z))))
+      (cond ((maxima::$bfloatp x) (car (last (car x))))
+            (t (float-digits 1.0d0)))))
+  
+;; check for special cases. I could special case 2f1(1,1,2,x) = -log(1-x)/x, but I'd need something like
+;; nfloat to evaluate -log(1-x)/x (when x is near zero). So let's not do that.
 (defun gauss-hg-elementary-case (a b c x)
-  (let ((bits (if (floatp x)
-                  (float-digits x)
-                  maxima::fpprec))
+  (let ((bits (bits-in-number x))
         (f
           (cond
             ((and (equal a c) (/= x 1)) (expt (- 1 x) (- b))) ; https://dlmf.nist.gov/15.4#E6
