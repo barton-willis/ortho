@@ -38,12 +38,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 ;;   (d) estimated-error, an estimate for the absolute error in the result
 ;;   (e) notes, miscellaneous 
   (defstruct hg-info
-  bits               ; estimated accurate bits
-  terms              ; number of terms summed
-  method             ; symbol naming method
-  estimated-error    ; absolute error estimate
-  transformation     ; transformation applied
-  notes)             ; list of miscellaneous notes
+     bits               ; estimated accurate bits
+     terms              ; number of terms summed
+     method             ; symbol naming method
+     estimated-error    ; absolute error estimate
+     transformation     ; transformation applied
+     notes)             ; list of miscellaneous notes
 
 (defmvar $hg_bits nil
 "Estimated number of correct bits in the result of the most recent gauss_hg computation."
@@ -408,13 +408,13 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
                      (list b (- c a) c x-pfaff z-pfaff real-case :pfaff-b-1)
                      (list (- c a) b c x-pfaff z-pfaff real-case :pfaff-b-2)
 
-                    ;; Pfaff (exponent -a)
-                    (list a (- c b) c x-pfaff z-pfaff real-case :pfaff-a-1)
-                    (list (- c b) a c x-pfaff z-pfaff real-case :pfaff-a-2)
+                     ;; Pfaff (exponent -a)
+                     (list a (- c b) c x-pfaff z-pfaff real-case :pfaff-a-1)
+                     (list (- c b) a c x-pfaff z-pfaff real-case :pfaff-a-2)
 
-                    ;; Euler
-                    (list (- c a) (- c b) c x z real-case :euler-1)
-                    (list (- c b) (- c a) c x z real-case :euler-2)))
+                     ;; Euler
+                     (list (- c a) (- c b) c x z real-case :euler-1)
+                     (list (- c b) (- c a) c x z real-case :euler-2)))
 
                  (best (car (stable-sort candidates #'< :key #'(lambda (w) (algebraic-growth (first w) (second w) (third w)))))))
             (destructuring-bind
@@ -593,7 +593,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 (defun f21-numeric-helper (a b c x z real-case)
   (let* ((phi (/ z (- z 1)))
          (eta (if (and (realp a) (realp b) (realp c) (realp x) real-case (< (* phi (- c (* 2 b))) 0))
-                1
+                -1
                 1))
          (h0 1)
          (h1 (* eta
