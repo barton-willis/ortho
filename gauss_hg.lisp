@@ -292,8 +292,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                   maxima::fpprec))
         (f
           (cond
-            ((and (equal a c) (/= x 1)) (expt (- 1 x) (- b)))
-            ((and (equal b c) (/= x 1)) (expt (- 1 x) (- a)))
+            ((and (equal a c) (/= x 1)) (expt (- 1 x) (- b))) ; https://dlmf.nist.gov/15.4#E6
+            ((and (equal b c) (/= x 1)) (expt (- 1 x) (- a))) ; https://dlmf.nist.gov/15.4#E6
 
             ;; Gauss theorem
             ((and (= x 1) (> (realpart (- c a b)) 0))
