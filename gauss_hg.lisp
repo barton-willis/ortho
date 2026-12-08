@@ -124,7 +124,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::gauss-series-polynomial-rational-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-large-x
-    bigfloat::hg-integer-a-b-large-x
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
@@ -304,6 +303,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (defun not-negative-integer-p (x)
   (not (and (integerp x) (<= x 0))))
+
+(defun fp-integer-p (x)
+  (integerp (maxima::$rationalize (maxima::to x))))
 
 ;; check for special cases. I could special case 2f1(1,1,2,x) = -log(1-x)/x, but I'd need something like
 ;; nfloat to evaluate -log(1-x)/x (when x is near zero). So let's not do that.
@@ -801,6 +803,11 @@ Returns two values:
          (bits1 0)
          (bits2 0))
 
+    (cond ((fp-integer-p (- a b))
+           (hg-integer-a-b-large-x a b c x))
+
+          (t 
+
     (multiple-value-bind (A1 A-status)
         (gamma-quotient c (- b a) b (- c a))
 
@@ -838,7 +845,7 @@ Returns two values:
         (inner-product-with-error-estimate
          coeff1 coeff2
          f1 f2
-         bits1 bits2)))))
+         bits1 bits2)))))))
 
 (defun hg-connection-reflect (a b c z)
   (let* ((w (- 1 z))
@@ -1051,7 +1058,7 @@ Returns two values:
 (defun gauss-hg-large-x (a b c x)
    "Evaluate 2F1(a,b;c;x) using a large-|x| connection formula."
 
-  (when (or (< (abs x) 1) (and (integerp a) (integerp b) (integerp c)))
+  (when (< (abs x) 1)
     (return-from gauss-hg-large-x
       (values nil 
           (maxima::make-hg-info
@@ -1060,10 +1067,8 @@ Returns two values:
 
 
   (let* ((candidates nil))
-
-     (when (not (approx-integer-p (- a b)))
          (push (list (exponential-rate (/ 1 x)) :inverse) candidates)
-         (push (list (exponential-rate (/ 1 (- 1 x))) :inverse-of-one-minus) candidates))
+         (push (list (exponential-rate (/ 1 (- 1 x))) :inverse-of-one-minus) candidates)
 
       (when (not (approx-integer-p (- c (+ a b))))
            (push (list (exponential-rate (- 1 x)) :reflect) candidates)
