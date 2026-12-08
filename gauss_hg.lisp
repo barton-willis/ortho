@@ -122,9 +122,10 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defparameter *gauss-hg-methods*
   '(bigfloat::gauss-hg-elementary-case
     bigfloat::gauss-series-polynomial-rational-case
-    bigfloat::f21-numeric
-    bigfloat::gauss-hg-large-x
     ;gauss-hg-by-nfloat
+    bigfloat::f21-numeric
+    gauss-hg-by-nfloat
+    bigfloat::gauss-hg-large-x
     bigfloat::hg-integer-a-b-large-x
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
@@ -256,7 +257,10 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
            (f (ignore-errors (ftake '$nfloat expr (ftake 'mlist (ftake 'mequal g xx)) dig)))
            (meth 'maxima::$hgfred_nfloat))
         (cond (f
-               (values (bigfloat::to f) bits meth))
+               (values (bigfloat::to f) 
+                 (maxima::make-hg-info
+                   :bits bits
+                   :method meth)))
               ;; Looks like a binary64 overflow--retry using bigfloats
               ((and (null f) (< (* 2 $fpprec) $max_fpprec))
                (bind-fpprec (* 2 $fpprec)
