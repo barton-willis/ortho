@@ -1164,33 +1164,69 @@ Returns two values:
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
 
-(defun hg-integer-a-b-large-x (a b c x)
-  (hg-debug "Top of a & b integer ~%")
-  (if (and (approx-integer-p a)
-           (approx-integer-p b)
-           (> (abs x) 1))
-      (let* ((aa (min a b)) (bb (max a b)))
-          (values 
-             (+ 
-               (hg-integer-a-b-large-x-polynomial-part aa bb c x)
-               (hg-integer-a-b-large-x-helper aa bb c x))
+(defun correct-bits (err f)
+  (let* ((macheps (epsilon f))
+         (denom (max macheps (abs f))))
+    (if (<= err macheps)
+        (- (log macheps 2))
+        (max 0 (- (log (/ err denom) 2))))))
 
-              (maxima::make-hg-info
-                :bits 978 ;fake!!!!!!!!!!!!!!!!!!
-                :method 'maxima::$hg_a_b_integer)))
-        (values nil 
-           (maxima::make-hg-info
-             :bits 0
-             :method 'maxima::$hg_a_b_integer))))
+(defun hg-integer-a-b-large-x (a b c x)
+  (let ((methd 'maxima::$hg_integer_a_b))
+    (cond ((and (approx-integer-p a)
+                (approx-integer-p b)
+                (> (abs x) 1))
+
+           (let* ((aa (min a b))
+                  (bb (max a b)))
+
+             (multiple-value-bind (f1 info-1)
+                 (hg-integer-a-b-large-x-polynomial-part aa bb c x)
+
+               (multiple-value-bind (f2 info-2)
+                   (hg-integer-a-b-large-x-helper aa bb c x)
+
+                 (cond ((and f1 f2)
+                        (let* ((err1 (maxima::hg-info-estimated-error info-1))
+                               (err2 (maxima::hg-info-estimated-error info-2))
+                               (err (+ err1 err2))
+                               (f (+ f1 f2))
+                               (bits-real (correct-bits (realpart err)
+                                                        (realpart f)))
+                               (bits-imag (correct-bits (imagpart err)
+                                                        (imagpart f)))
+                               (bits (min bits-real bits-imag)))
+                          (values
+                           f
+                            (maxima::make-hg-info
+                             :bits bits
+                             :estimated-error err
+                             :method methd))))
+
+                       (t
+                        (values nil
+                                (maxima::make-hg-info
+                                 :bits 0
+                                 :method methd))))))))
+
+          (t
+           (values nil
+                   (maxima::make-hg-info
+                    :bits 0
+                    :method methd))))))
 
 (defun hg-integer-a-b-large-x-polynomial-part (a b c x)
 
   (let* ((m   (bigfloat::to (maxima::$rationalize (maxima::to (- b a)))))
+         (macheps (epsilon x))
          (bfm (- b a)))
 
     (when (zerop m)
       (return-from hg-integer-a-b-large-x-polynomial-part
-        (values 0 0)))
+        (values 
+          0
+          (maxima::make-hg-info 
+             :estimated-error 0))))
 
     (let* ((term (/ (gamma-quotient c bfm (- c a) (+ a bfm))
                     (expt (- x) a)))
@@ -1221,7 +1257,9 @@ Returns two values:
             (setq sum new-sum)
             (setq comp new-comp)))
 
-        (values sum sum-abs)))))
+        (values sum 
+           (maxima::make-hg-info 
+             :estimated-error (* 2 macheps sum-abs)))))))
 
 ;; Sum(cf(k) w(k),k,0,inf)
 (defun hg-integer-a-b-large-x-helper (a b c x)
@@ -1242,6 +1280,7 @@ Returns two values:
                  (- (bf-psi 0 (- c a bfm))))))
 
          (sum (* cf w))
+         (sum-abs (map-abs-onto-complex sum))
          ;; convergence bookkeeping
          (repeat-count 0)
          (kk 0))
@@ -1278,31 +1317,14 @@ Returns two values:
              (incf repeat-count)
              (setf repeat-count 0)))
 
-      ;; --- Compute success or failure using the Kahan summation error bound.
-      (flet ((correct-bits (err f)
-         (let ((denom (max (abs f) macheps)))
-           (if (<= err macheps)
-               (- (log macheps 2))
-               (max 0 (- (log (/ err denom) 2)))))))
-
-      (let* ((error-bound-real (* 2 macheps  (realpart sum-abs))) ; absolute error, not relative error
-             (error-bound-imag (* 2 macheps (imagpart sum-abs)))
-             (bits (min 
-                     (correct-bits error-bound-real (realpart sum))
-                     (correct-bits error-bound-imag (imagpart sum)))))
-
-        ;; Ensure we didn't bail out purely due to hitting the safety ceiling. Should never happen.
-
         (cond ((>= kk +max-series-iterations+)
-                 (values nil 0 nil))
+                 (values 
+                   nil
+                   (maxima::make-hg-info
+                     :bits 0)))
               (t 
-                (let ((bbits (maxima::$round (maxima::to bits))))
-                (values sum bbits kk)))))))))
-
-      
-
-
-
-
-
+                (values sum 
+                   (maxima::make-hg-info
+                    :bits 'not-set
+                    :estimated-error (* 2 macheps sum-abs))))))))
 
