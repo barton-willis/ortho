@@ -123,9 +123,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   '(bigfloat::gauss-hg-elementary-case
     bigfloat::hg-gauss-polynomial-case
     bigfloat::f21-numeric
-    ;;;bigfloat::hg-gauss-polynomial-case
     bigfloat::gauss-hg-large-x
-    gauss-hg-by-nfloat
+    ;;;gauss-hg-by-nfloat
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
