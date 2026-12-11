@@ -121,7 +121,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (defparameter *gauss-hg-methods*
   '(bigfloat::gauss-hg-elementary-case
-    bigfloat::gauss-series-polynomial-rational-case
+    bigfloat::hg-gauss-polynomial-case
+    ;bigfloat::gauss-series-polynomial-rational-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-large-x
     gauss-hg-by-nfloat
@@ -992,53 +993,6 @@ Returns two values:
          f1 f2
          bits1 bits2)))))
 
-;;;Power series centered at zero--I hope this isn't needed.
-
-(defun hypergeometric-2f1-series (a b c x)
-  (labels ((kahan-add (term sum comp)
-             (let* ((y (- term comp))
-                    (new-sum (+ sum y))
-                    (new-comp (- (- new-sum sum) y)))
-               (values new-sum new-comp))))
-
-    (let ((term 1)
-          (sum 1)
-          (sum-abs 1)
-          (comp 0)
-          (repeat-count 0)
-          (sum-save)
-          (tol (* 128 (epsilon x))) ;; 128 is a "magic number"
-          (macheps (epsilon x))
-          (kk 0))
-
-         (do ((k 0 (1+ k)))
-          ((>= repeat-count 3))
-          (setf kk k)
-          (setf term (* term (/ (* (+ a k) (+ b k) x) (* (+ c k) (+ k 1)))))
-          ;; Running absolute sum for error estimation.
-          (setf sum-abs (+ sum-abs (map-abs-onto-complex term)))
-          ;; Kahan summation.
-          (setq sum-save sum)
-          (multiple-value-setq (sum comp)
-            (kahan-add term sum comp))
-        ;; Require several consecutive equal
-        (if (eql sum sum-save)
-            (incf repeat-count)
-            (setf repeat-count 0)))
-
-          (flet ((correct-bits (err f)
-               (if (<= err tol)
-                     (- (log tol 2))
-                     (max 0 (- (log (abs (/ err f)) 2))))))
-
-      (let* ((error-bound-real (* 2 macheps  (realpart sum-abs))) ; absolute error, not relative error
-             (error-bound-imag (* 2 macheps (imagpart sum-abs)))
-             (bits (min 
-                     (correct-bits error-bound-real (realpart sum))
-                      (correct-bits error-bound-imag (imagpart sum)))))
-
-        (let ((bbits (maxima::$round (maxima::to bits))))
-            (values sum bbits kk)))))))
 
 
 (defun exponential-rate (x)
@@ -1090,87 +1044,22 @@ Returns two values:
                            :bits 0
                            :method 'maxima::$gauss_large_x))))))))
 
-
-
-(in-package :maxima)
-
-(defmfun $gauss_series (a b c x)
-    (let* ((one (multiplicative-identity a b c x))
-           (aa (bigfloat::to (orthopoly-number-coerce a one)))
-           (bb (bigfloat::to (orthopoly-number-coerce b one)))
-           (cc (bigfloat::to (orthopoly-number-coerce c one)))
-           (xx (bigfloat::to (orthopoly-number-coerce x one))))
-     
-      (maxima::to  (bigfloat::hypergeometric-2f1-series aa bb cc xx))))
-
-
-(defmfun $gauss_polynomial (a b c x)
-   (cond ((maxima::hg-denominator-pole-p a b c) nil)
-         ((and (or (and (integerp a) (< a 1))
-                    (and (integerp b) (< b 1)))   
-                (complex-number-p a #'$ratnump)
-                (complex-number-p b #'$ratnump)
-                (complex-number-p c #'$ratnump)
-                (complex-number-p x #'$ratnump))
-          (let ((aa (bigfloat::to a))
-                (bb (bigfloat::to b))
-                (cc (bigfloat::to c))
-                (xx (bigfloat::to x)))
-          (maxima::to (bigfloat::gauss-series-polynomial-rational-case aa bb cc xx))))
-          (t nil)))
-
-(defun gauss-hg-polynomial-case-p (a b c x)
-  (let ((aa (maxima::to a))
-        (bb (maxima::to b))
-        (cc (maxima::to c))
-        (xx (maxima::to x)))
-    (and (or (and (integerp aa) (< aa 1)) (and (integerp bb) (< bb 1)))   
-         (maxima::complex-number-p aa #'$ratnump)
-         (complex-number-p bb #'$ratnump)
-         (complex-number-p cc #'$ratnump)
-         (complex-number-p xx #'$ratnump))))
-
-(in-package #:bigfloat)
-
-(defun gauss-series-polynomial-rational-case (a b c x)
-        (cond
-              ((maxima::gauss-hg-polynomial-case-p a b c x)
-                (flet ((next-cf (q k) (/ (* q x (+ k a) (+ k b)) (* (+ k 1) (+ k c)))))
-                  (let ((term 1) 
-                        (s 0)
-                        (n (cond ((and (integerp a) (<= a 0)
-                                         (integerp b) (<= b 0))
-                                         (- (max a b)))
-
-                                        ((and (integerp a) (<= a 0))
-                                          (- a))
-
-                                        (t
-                                          (- b)))))
-
-               (dotimes (k n)
-                 (setq s (+ s term))
-                 (setq term (next-cf term k)))
-                
-                (values (+ s term) 
-                    (maxima::make-hg-info
-                           :bits 'maxima::$inf
-                           :terms n
-                           :method 'maxima::$polynomial_case)))))
-             (t 
-                (values nil 
-                    (maxima::make-hg-info
-                      :bits 0)))))
-
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
 
 (defun correct-bits (err f)
   (let* ((macheps (epsilon f))
          (denom (max macheps (abs f))))
-    (if (<= err macheps)
-        (- (log macheps 2))
-        (max 0 (- (log (/ err denom) 2))))))
+
+    (cond
+      ((eql macheps 0) most-positive-fixnum) ;;should be infinity, but unlikely to ever cause trouble
+
+      ((<= err macheps)
+       (- (log macheps 2)))
+
+      (t
+       (max 0 (- (log (/ err denom) 2)))))))
+
 
 (defun hg-integer-a-b-large-x (a b c x)
   (let ((methd 'maxima::$hg_integer_a_b))
@@ -1903,3 +1792,110 @@ Returns two values:
               macheps
               (abs (expt x (- a)))
               sum-abs))))))))
+
+          
+;; When a,b, c-a, or c-b \in {0,-1,-2, ...}, evaluate 2F1(a,b,c,x) using finite summation of the  Macularin series. 
+(defun hg-gauss-polynomial-case (a b c x)
+   ;; When x is the float of an integer, convert x to the integer.
+   (flet ((maybe-rationalize (x)
+            (if (fp-integer-p x)
+               (maxima::$rationalize (maxima::to x))
+               x)))
+
+  (let ((methd 'maxima::$gauss_hg_polynomial)
+        (aa (maybe-rationalize a))
+        (bb (maybe-rationalize b))
+        (cc (maybe-rationalize c))
+        (cma (maybe-rationalize (- c a))) ;cma = c minus a
+        (cmb (maybe-rationalize (- c b))) ;cmb = c minus b
+        (xx (* (bigfloat::to maxima::*bigfloatone*) x))
+        (candidates nil))
+
+  ;; Gather up all possible polynomial cases into a list candidates. 
+  (when (and (integerp aa) (<= aa 0))
+      (push (list aa nil) candidates))
+
+  (when (and (integerp bb) (<= bb 0))
+      (push (list bb nil) candidates))
+
+  (when (and (integerp cma) (<= cma 0))
+     (push (list cma t) candidates))
+
+  (when (and (integerp cmb) (<= cmb 0))
+     (push (list cmb t) candidates))
+
+  (cond (candidates 
+      (let* ((best (car (stable-sort candidates #'> :key #'car)))
+              (n (- (car best)))
+              (q 1))
+
+              (when (second best)
+                  (setq q (expt (- 1 x) (- cc aa bb)))
+                  (setq aa cma)
+                  (setq bb cmb))
+               
+
+              (cond ((<= n +max-series-iterations+)
+                (multiple-value-bind (f info)
+                   (handler-case
+                      (hypergeometric-2f1-series aa bb cc x n)
+                      (floating-point-overflow ()
+                       (hypergeometric-2f1-series aa bb cc xx n)))
+
+                  (let ((err (maxima::hg-info-estimated-error info)))
+                    (values
+                      (* f q)
+                      (maxima::make-hg-info
+                         :bits (maxima::hg-info-bits info)
+                         :estimated-error (map-abs-onto-complex (* q err))
+                         :terms n
+                         :method methd)))))
+                  (t 
+                    (values 
+                      nil
+                      (maxima::make-hg-info
+                        :bits 0
+                        :estimated-error 'invalid
+                        :notes 'degree-too-large))))))
+
+        (t (values 
+            nil
+            (maxima::make-hg-info
+              :bits 0
+              :estimated-error 'invalid
+              :method methd)))))))
+
+(defun hypergeometric-2f1-series (a b c x n)
+  (let ((term 1)
+        (sum 1)
+        (sum-abs 1)
+        (comp 0)
+        (macheps (epsilon x)))
+
+    (dotimes (k n)
+      (setf term
+            (* term
+               (/ (* (+ a k) (+ b k) x)
+                  (* (+ c k) (+ k 1)))))
+
+      ;; Running absolute sum for error estimation.
+      (setf sum-abs (+ sum-abs (map-abs-onto-complex term)))
+
+      ;; Kahan summation.
+      (multiple-value-setq (sum comp)
+        (kahan-add sum comp term)))
+
+    (let* ((error-bound-real (* 2 macheps (realpart sum-abs))) ; absolute error
+           (error-bound-imag (* 2 macheps (imagpart sum-abs)))
+           (bits
+             (min
+              (correct-bits error-bound-real (realpart sum))
+              (correct-bits error-bound-imag (imagpart sum)))))
+
+      (values
+       sum
+       (maxima::make-hg-info
+        :bits (maxima::$round (maxima::to bits))
+        :estimated-error (complex error-bound-real error-bound-imag)
+        :terms n
+        :method 'maxima::$gauss_hg_polynomial)))))
