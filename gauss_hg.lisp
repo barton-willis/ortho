@@ -122,8 +122,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defparameter *gauss-hg-methods*
   '(bigfloat::gauss-hg-elementary-case
     bigfloat::hg-gauss-polynomial-case
-    ;bigfloat::gauss-series-polynomial-rational-case
     bigfloat::f21-numeric
+    ;;;bigfloat::hg-gauss-polynomial-case
     bigfloat::gauss-hg-large-x
     gauss-hg-by-nfloat
     gauss-hg-failure-method)
