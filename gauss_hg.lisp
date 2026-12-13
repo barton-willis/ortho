@@ -1829,7 +1829,7 @@ Returns two values:
               (q 1))
 
               (when (second best)
-                  (setq q (expt (- 1 x) (- cc aa bb)))
+                  (setq q (expt (- 1 x) (- c a b)))
                   (setq aa cma)
                   (setq bb cmb))
                
