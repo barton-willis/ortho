@@ -345,7 +345,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                            :estimated-error (and f (* 8 (epsilon x)))
                            :method 'maxima::$elementary))))
 
-
 (defun choose-z (x)
   (flet ((rate (z)
            (if (zerop (- z 1))
@@ -539,76 +538,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
       (max (abs (realpart z)) (abs (imagpart z)))
       (abs z)))
       
-;;;;;;;;;;;;;;;;;;;;;;;
-;;; ----------------------------------------------------------------------
-;;; RUNERR -- value with a running absolute error estimate.
-;;;
-;;; A RUNERR object represents
-;;;
-;;;     value ± error
-;;;
-;;; where ERROR is a conservative absolute error bound satisfying
-;;;
-;;;     |true-value - value| <= error.
-;;;
-;;; Design choices:
-;;;
-;;;  1. The error estimate is an absolute error, not a relative error.
-;;;     Relative errors become meaningless near zeros and during
-;;;     cancellation, both of which occur naturally in the recurrences
-;;;     used by the hypergeometric code.
-;;;
-;;;  2. Error propagation is performed using first-order forward
-;;;     error analysis. This is inexpensive and sufficiently
-;;;     conservative for the intended use.
-;;;
-;;;  3. A floating-point roundoff contribution is added at each
-;;;     arithmetic operation.
-;;;
-;;;  4. A single scalar error bound is maintained even for complex
-;;;     values. The error bound is measured using MAP-ABS-ONTO-COMPLEX,
-;;;     which provides a conservative magnitude estimate for complex
-;;;     quantities.
-;;;
-;;;  5. This machinery is intended to estimate term-generation error.
-;;;     Summation error is handled separately by Kahan compensated
-;;;     summation.
-;;;
-;;; The goal is not a rigorous interval enclosure. Instead, the goal
-;;; is a lightweight, pessimistic estimate of the numerical error
-;;; accumulated while constructing the terms of the hypergeometric
-;;; series.
-;;; ----------------------------------------------------------------------
-
-;;; Arithmetic on RUNERR objects.
-;;;
-;;; The propagated error estimate is intentionally pessimistic.
-;;; Since the 2F1 evaluator favors reliability over speed, false
-;;; positives (unnecessary reevaluation at higher precision) are
-;;; preferred to false negatives (overstated accuracy).
-
-(defstruct (runerr
-             (:constructor make-runerr (value error)))
-  value
-  error)
-
-(defun runner-exact (x)
-  (make-runerr x 0))
-
-(defun runner-copy (x)
-  (make-runerr (runerr-value x)
-               (runerr-error x)))
-
-(declaim (inline runner-mag runner-roundoff))
-
-(defun runner-mag (x)
-  "Magnitude used for error propagation."
-  (map-abs-onto-complex x))
-
-(defun runner-roundoff (x)
-  "Bound for one floating-point rounding operation."
-  (* (epsilon x)
-     (runner-mag x)))
 
 (defconstant +max-series-iterations+ 1000000
   "Hard safety ceiling to prevent infinite loops in numerical series.")
@@ -795,7 +724,9 @@ Returns two values:
         :method 'maxima::$hg_connection_id))))
 
 (in-package :bigfloat)
+(defvar *f1* 0)
 (defun hg-connection-inverse (a b c x)
+  (incf *f1* 1)
   (let* ((z (/ 1 x))
          (coeff1 0)
          (coeff2 0)
@@ -805,7 +736,7 @@ Returns two values:
          (bits2 0))
 
     (cond ((fp-integer-p (- a b))
-           (hg-integer-a-b-large-x a b c x))
+           (hg-integer-a-b-inverse a b c x))
 
           (t 
 
@@ -848,7 +779,10 @@ Returns two values:
          f1 f2
          bits1 bits2)))))))
 
+(defvar *f2* 0)
 (defun hg-connection-reflect (a b c z)
+  (incf *f2* 1)
+  (maxima::mtell "Top of hg-connection-reflect ~%")
   (let* ((w (- 1 z))
          (coeff1 0)
          (coeff2 0)
@@ -856,6 +790,10 @@ Returns two values:
          (f2 0)
          (bits1 0)
          (bits2 0))
+
+    (cond ((fp-integer-p (- c a b))
+           (hg-c-a-b-integer-reflect a b c z))
+          (t
 
     (multiple-value-bind (A1 A-status)
         (gamma-quotient c (- c a b) (- c a) (- c b))
@@ -894,7 +832,7 @@ Returns two values:
         (inner-product-with-error-estimate
          coeff1 coeff2
          f1 f2
-         bits1 bits2)))))
+         bits1 bits2)))))))
 
 (defun hg-connection-one-minus-inverse (a b c z)
   (let* ((w (- 1 (/ 1 z)))
@@ -944,56 +882,6 @@ Returns two values:
          f1 f2
          bits1 bits2)))))
 
-(defun hg-connection-inverse-of-one-minus (a b c z)
-  (let* ((w (/ 1 (- 1 z)))
-         (coeff1 0)
-         (coeff2 0)
-         (f1 0)
-         (f2 0)
-         (bits1 0)
-         (bits2 0))
-
-    (multiple-value-bind (A1 A-status)
-        (gamma-quotient c (- b a) b (- c a))
-
-      (multiple-value-bind (B1 B-status)
-          (gamma-quotient c (- a b) a (- c b))
-
-        ;; Logarithmic / exceptional cases.
-        (when (or (eq A-status :exceptional)
-                  (eq B-status :exceptional))
-          (return-from hg-connection-inverse-of-one-minus
-            (values nil 0 :exceptional)))
-
-        ;; First contribution.
-        (unless (eq A-status :zero)
-          (setf coeff1 (* A1 (expt (- 1 z) (- a))))
-          (multiple-value-bind (ff info)
-              (f21-numeric a
-                           (- c b)
-                           (+ a (- b) 1)
-                           w)
-            (setf f1 ff
-                  bits1 (maxima::hg-info-bits info))))
-
-        ;; Second contribution.
-        (unless (eq B-status :zero)
-          (setf coeff2 (* B1 (expt (- 1 z) (- b))))
-          (multiple-value-bind (ff info)
-              (f21-numeric b
-                           (- c a)
-                           (+ b (- a) 1)
-                           w)
-            (setf f2 ff
-                  bits2 (maxima::hg-info-bits info))))
-
-        (inner-product-with-error-estimate
-         coeff1 coeff2
-         f1 f2
-         bits1 bits2)))))
-
-
-
 (defun exponential-rate (x)
   (multiple-value-bind (z r) (choose-z x)
     (declare (ignore z))
@@ -1010,30 +898,10 @@ Returns two values:
     (eql (maxima::ftake 'maxima::$floor z) (maxima::ftake 'maxima::$ceiling z))))
 
 (defun gauss-hg-connection-formula (a b c x)
-   "Evaluate 2F1(a,b;c;x) using a connection formula."
-
-  (let* ((candidates nil))
-         (push (list (exponential-rate (/ 1 x)) :inverse) candidates)
-         (push (list (exponential-rate (/ 1 (- 1 x))) :inverse-of-one-minus) candidates)
-
-      (when (not (approx-integer-p (- c (+ a b))))
-           (push (list (exponential-rate (- 1 x)) :reflect) candidates)
-           (push (list (exponential-rate (- 1 (/ 1 x))) :one-minus-inverse) candidates))
-
-     (let* ((best (car (stable-sort candidates #'< :key #'car)))
-            (transform (cadr best)))
-          
-    (hg-debug "Large x transform = ~M ~%" transform)
-
-    (case transform
-      (:inverse             (hg-connection-inverse a b c x))
-      (:reflect             (hg-connection-reflect a b c x))
-      (:one-minus-inverse   (hg-connection-one-minus-inverse a b c x))
-      (:inverse-of-one-minus (hg-connection-inverse-of-one-minus a b c x)) 
-      ((otherwise (values nil 
-          (maxima::make-hg-info
-                           :bits 0
-                           :method 'maxima::$gauss_large_x))))))))
+  "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
+  (if (< (exponential-rate (/ 1 x)) (exponential-rate (- 1 x)))
+      (hg-connection-inverse a b c x)
+      (hg-connection-reflect a b c x)))
 
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
@@ -1051,8 +919,7 @@ Returns two values:
       (t
        (max 0 (- (log (/ err denom) 2)))))))
 
-
-(defun hg-integer-a-b-large-x (a b c x)
+(defun hg-integer-a-b-inverse (a b c x)
   (let ((methd 'maxima::$hg_integer_a_b))
     (cond ((and (approx-integer-p a)
                 (approx-integer-p b)
@@ -1062,10 +929,10 @@ Returns two values:
                   (bb (max a b)))
 
              (multiple-value-bind (f1 info-1)
-                 (hg-integer-a-b-large-x-polynomial-part aa bb c x)
+                 (hg-integer-a-b-inverse-polynomial-part aa bb c x)
 
                (multiple-value-bind (f2 info-2)
-                   (hg-integer-a-b-large-x-helper aa bb c x)
+                   (hg-integer-a-b-inverse-helper aa bb c x)
 
                  (cond ((and f1 f2)
                         (let* ((err1 (maxima::hg-info-estimated-error info-1))
@@ -1096,14 +963,14 @@ Returns two values:
                     :bits 0
                     :method methd))))))
 
-(defun hg-integer-a-b-large-x-polynomial-part (a b c x)
+(defun hg-integer-a-b-inverse-polynomial-part (a b c x)
 
   (let* ((m   (bigfloat::to (maxima::$rationalize (maxima::to (- b a)))))
          (macheps (epsilon x))
          (bfm (- b a)))
 
     (when (zerop m)
-      (return-from hg-integer-a-b-large-x-polynomial-part
+      (return-from hg-integer-a-b-inverse-polynomial-part
         (values 
           0
           (maxima::make-hg-info 
@@ -1143,7 +1010,7 @@ Returns two values:
              :estimated-error (* 2 macheps sum-abs)))))))
 
 ;; Sum(cf(k) w(k),k,0,inf)
-(defun hg-integer-a-b-large-x-helper (a b c x)
+(defun hg-integer-a-b-inverse-helper (a b c x)
   (let* ((macheps (epsilon x))
          (m (maxima::$rationalize (maxima::to (- b a))))
          (bfm (- b a))
@@ -1208,205 +1075,8 @@ Returns two values:
                     :bits 'not-set
                     :estimated-error (* 2 macheps sum-abs))))))))
 
-;;;;;;;;;;;;;;;integer-a-b-large-1-x code ;;;;;;;;;;;;;;;;;;;;;;
-
-(defun hg-integer-a-b-large-1-x (a b c x)
-  (let ((methd 'maxima::$hg_integer_a_b_large_1_x))
-    (cond
-      ((and (approx-integer-p a)
-            (approx-integer-p b)
-            (> (abs (- 1 x)) 1))
-
-       (let* ((aa (min a b))
-              (bb (max a b)))
-
-         (multiple-value-bind (f1 info-1)
-             (hg-integer-a-b-large-1-x-polynomial-part aa bb c x)
-
-           (multiple-value-bind (f2 info-2)
-               (hg-integer-a-b-large-1-x-helper aa bb c x)
-
-             (cond
-               ((and f1 f2)
-                (let* ((err1 (maxima::hg-info-estimated-error info-1))
-                       (err2 (maxima::hg-info-estimated-error info-2))
-                       (err (+ err1 err2))
-                       (f (+ f1 f2))
-                       (bits-real (correct-bits (realpart err)
-                                                (realpart f)))
-                       (bits-imag (correct-bits (imagpart err)
-                                                (imagpart f)))
-                       (bits (min bits-real bits-imag)))
-                  (values
-                   f
-                   (maxima::make-hg-info
-                    :bits bits
-                    :estimated-error err
-                    :method methd))))
-
-               (t
-                (values nil
-                        (maxima::make-hg-info
-                         :bits 0
-                         :method methd))))))))
-
-      (t
-       (values nil
-               (maxima::make-hg-info
-                :bits 0
-                :method methd)))))
-
-
-(defun hg-integer-a-b-large-1-x-polynomial-part (a b c x)
-
-  (let* ((m (bigfloat::to
-             (maxima::$rationalize
-              (maxima::to (- b a)))))
-         (macheps (epsilon x))
-         (bfm (- b a)))
-
-    (when (zerop m)
-      (return-from hg-integer-a-b-large-1-x-polynomial-part
-        (values
-         0
-         (maxima::make-hg-info
-          :estimated-error 0))))
-
-    (let* ((term (gamma-quotient c
-                                 bfm
-                                 (- c a)
-                                 (+ a bfm)))
-           (sum term)
-           (comp 0)
-           (sum-abs (abs term)))
-
-      (flet ((next-term (q k)
-               (/ (* q (+ k a))
-                  (* (+ k 1)
-                     (- bfm k 1)
-                     (- x 1)))))
-
-        ;; k=0 produces summand(1)
-        ;; k=m-2 produces summand(m-1)
-
-        (dotimes (k (1- m))
-
-          (setq term (next-term term k))
-
-          (setq sum-abs (+ sum-abs (abs term)))
-
-          (multiple-value-bind (new-sum new-comp y-val)
-              (kahan-add sum comp term)
-            (declare (ignore y-val))
-            (setq sum new-sum)
-            (setq comp new-comp)))
-
-        (values
-         (* sum (expt (- 1 x) (- a)))
-         (maxima::make-hg-info
-          :estimated-error
-          (* 2 macheps
-             (abs (expt (- 1 x) (- a)))
-             sum-abs)))))))
-
-
-;; Sum(cf(k) w(k),k,0,inf)
-(defun hg-integer-a-b-large-1-x-helper (a b c x)
-
-  (let* ((macheps (epsilon x))
-         (m (maxima::$rationalize
-             (maxima::to (- b a))))
-         (sum-abs 0)
-         (bfm (- b a))
-
-         (cf (/ (* (if (oddp m) -1 1)
-                    (gamma-quotient c
-                                    1
-                                    a
-                                    (- c a bfm)))
-                (* (gamma (+ bfm 1))
-                   (expt (- 1 x) bfm))))
-
-         (term 0)
-         (c-comp 0)
-         (y-val 0)
-
-         (w (+ (log (- 1 x))
-               (bf-psi 0 1)
-               (bf-psi 0 (+ bfm 1))
-               (- (bf-psi 0 (+ a bfm)))
-               (- (bf-psi 0 (- c a)))))
-
-         (sum (* cf w))
-         (sum-abs (map-abs-onto-complex sum))
-
-         ;; convergence bookkeeping
-         (repeat-count 0)
-         (kk 0))
-
-    (flet ((next-cf (cf k)
-             (/ (* cf (+ k a bfm))
-                (* (- 1 x)
-                   (+ k 1)
-                   (+ k bfm 1)
-                   (+ (- c a) k))))
-
-           (next-w (w k)
-             (+ w
-                (/ 1 (+ k 1))
-                (/ 1 (+ k bfm 1))
-                (- (/ 1 (+ a k bfm)))
-                (- (/ 1 (+ (- c a) k))))))
-
-      (do ((k 0 (1+ k)))
-          ((or (>= repeat-count 3)
-               (>= k +max-series-iterations+)))
-
-        (setq kk k)
-
-        (setq cf (next-cf cf k))
-        (setq w (next-w w k))
-
-        (setq term (* cf w))
-
-        (setq sum-abs
-              (+ sum-abs
-                 (map-abs-onto-complex term)))
-
-        ;; Kahan accumulation
-        (multiple-value-setq (sum c-comp y-val)
-          (kahan-add sum c-comp term))
-
-        ;; Convergence check
-        (if (< (complex-max-norm term)
-               (* macheps
-                  (complex-max-norm sum)))
-            (incf repeat-count)
-            (setf repeat-count 0)))
-
-      (cond
-        ((>= kk +max-series-iterations+)
-         (values
-          nil
-          (maxima::make-hg-info
-           :bits 0)))
-
-        (t
-         (values
-          (* sum
-             (expt (- 1 x) (- a bfm)))
-          (maxima::make-hg-info
-           :bits 'not-set
-           :estimated-error
-           (* 2
-              macheps
-              (abs (expt (- 1 x) (- a bfm)))
-              sum-abs))))))))
-
-;;;;;;
-
-(defun hg-c-a-b-positive-integer-1-x (a b c x)
-  (let ((methd 'maxima::$hg_c_a_b_positive_integer_1_x))
+(defun hg-c-a-b-integer-reflect (a b c x)
+  (let ((methd 'maxima::$hg_c_a_b_integer_reflect))
     (cond
       ((and (approx-integer-p (- c a b))
             (>= (- c a b) 0)
@@ -1446,67 +1116,14 @@ Returns two values:
        (values nil
                (maxima::make-hg-info
                 :bits 0
-                :method methd)))))))
-
-
-(defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x)
-
-  (let* ((m (bigfloat::to
-             (maxima::$rationalize
-              (maxima::to (- c a b)))))
-         (bfm (- c a b))
-         (macheps (epsilon x)))
-
-    (when (zerop m)
-      (return-from hg-c-a-b-positive-integer-1-x-polynomial-part
-        (values
-         0
-         (maxima::make-hg-info
-          :estimated-error 0))))
-
-    (let* ((term (gamma-quotient c
-                                 bfm
-                                 (+ a bfm)
-                                 (+ b bfm)))
-           (sum term)
-           (comp 0)
-           (sum-abs (abs term)))
-
-      (flet ((next-term (q k)
-               (/ (* q
-                     (+ k a)
-                     (+ k b)
-                     (- x 1))
-                  (* (+ k 1)
-                     (- bfm k 1)))))
-
-        ;; k=0 gives summand(1)
-        ;; k=m-2 gives summand(m-1)
-
-        (dotimes (k (1- m))
-
-          (setq term (next-term term k))
-
-          (setq sum-abs (+ sum-abs (abs term)))
-
-          (multiple-value-bind (new-sum new-comp y-val)
-              (kahan-add sum comp term)
-            (declare (ignore y-val))
-            (setq sum new-sum)
-            (setq comp new-comp)))
-
-        (values
-         sum
-         (maxima::make-hg-info
-          :estimated-error (* 2 macheps sum-abs)))))))
-
+                :method methd))))))
 
 ;; Sum(cf(k) * w(k), k=0..inf)
 (defun hg-c-a-b-positive-integer-1-x-helper (a b c x)
 
   (let* ((macheps (epsilon x))
-         (m (maxima::$rationalize
-             (maxima::to (- c a b))))
+         ;(m (maxima::$rationalize
+         ;    (maxima::to (- c a b))))
          (bfm (- c a b))
 
          (cf (- (/ (gamma-quotient c
@@ -1590,201 +1207,6 @@ Returns two values:
               (abs (expt (- x 1) bfm))
               sum-abs))))))))
 
-;;;;;;;;;;;;;;;;
-
-(defun hg-c-a-b-positive-integer-large-x (a b c x)
-  (let ((methd 'maxima::$hg_c_a_b_positive_integer_large_x))
-    (cond
-      ((and (approx-integer-p (- c a b))
-            (>= (- c a b) 0)
-            (> (abs x) 1))
-
-       (multiple-value-bind (f1 info-1)
-           (hg-c-a-b-positive-integer-large-x-polynomial-part a b c x)
-
-         (multiple-value-bind (f2 info-2)
-             (hg-c-a-b-positive-integer-large-x-helper a b c x)
-
-           (cond
-             ((and f1 f2)
-              (let* ((err1 (maxima::hg-info-estimated-error info-1))
-                     (err2 (maxima::hg-info-estimated-error info-2))
-                     (err (+ err1 err2))
-                     (f (+ f1 f2))
-                     (bits-real (correct-bits (realpart err)
-                                              (realpart f)))
-                     (bits-imag (correct-bits (imagpart err)
-                                              (imagpart f)))
-                     (bits (min bits-real bits-imag)))
-                (values
-                 f
-                 (maxima::make-hg-info
-                  :bits bits
-                  :estimated-error err
-                  :method methd))))
-
-             (t
-              (values nil
-                      (maxima::make-hg-info
-                       :bits 0
-                       :method methd)))))))
-
-      (t
-       (values nil
-               (maxima::make-hg-info
-                :bits 0
-                :method methd))))))
-
-
-(defun hg-c-a-b-positive-integer-large-x-polynomial-part (a b c x)
-
-  (let* ((m (bigfloat::to
-             (maxima::$rationalize
-              (maxima::to (- c a b)))))
-         (bfm (- c a b))
-         (macheps (epsilon x)))
-
-    (when (zerop m)
-      (return-from hg-c-a-b-positive-integer-large-x-polynomial-part
-        (values
-         0
-         (maxima::make-hg-info
-          :estimated-error 0))))
-
-    (let* ((term (gamma-quotient c
-                                 bfm
-                                 (+ a bfm)
-                                 (+ b bfm)))
-           (sum term)
-           (comp 0)
-           (sum-abs (abs term)))
-
-      (flet ((next-term (q k)
-               (/ (* q
-                     (+ k a)
-                     (- (+ b bfm) k 1)
-                     (- 1 (/ 1 x)))
-                  (* (+ k 1)
-                     (- bfm k 1)))))
-
-        ;; k=0 produces summand(1)
-        ;; k=m-2 produces summand(m-1)
-
-        (dotimes (k (1- m))
-
-          (setq term (next-term term k))
-
-          (setq sum-abs (+ sum-abs (abs term)))
-
-          (multiple-value-bind (new-sum new-comp y-val)
-              (kahan-add sum comp term)
-            (declare (ignore y-val))
-            (setq sum new-sum)
-            (setq comp new-comp)))
-
-        (values
-         (* (expt x (- a)) sum)
-         (maxima::make-hg-info
-          :estimated-error
-          (* 2
-             macheps
-             (abs (expt x (- a)))
-             sum-abs)))))))
-
-
-;; Sum(cf(k) w(k),k,0,inf)
-(defun hg-c-a-b-positive-integer-large-x-helper (a b c x)
-
-  (let* ((macheps (epsilon x))
-         (m (maxima::$rationalize
-             (maxima::to (- c a b))))
-         (bfm (- c a b))
-
-         (cf (- (/ (* (gamma-quotient c
-                                      1
-                                      a
-                                      b)
-                       (expt (- 1 (/ 1 x))
-                             bfm))
-                    (gamma (+ bfm 1)))))
-
-         (w (+ (log (/ (- 1 x) x))
-               (- (bf-psi 0 1))
-               (- (bf-psi 0 (+ bfm 1)))
-               (bf-psi 0 (+ a bfm))
-               (bf-psi 0 b)))
-
-         (sum (* cf w))
-         (sum-abs (map-abs-onto-complex sum))
-
-         (term 0)
-         (c-comp 0)
-         (y-val 0)
-
-         ;; convergence bookkeeping
-         (repeat-count 0)
-         (kk 0))
-
-    (flet ((next-cf (cf k)
-             (/ (* (- cf)
-                   (+ k a bfm)
-                   (- b k 1)
-                   (- 1 (/ 1 x)))
-                (* (+ k 1)
-                   (+ k bfm 1))))
-
-           (next-w (w k)
-             (+ w
-                (- (/ 1 (+ k 1)))
-                (- (/ 1 (+ k bfm 1)))
-                (/ 1 (+ a k bfm))
-                (- (/ 1 (- b k 1))))))
-
-      (do ((k 0 (1+ k)))
-          ((or (>= repeat-count 3)
-               (>= k +max-series-iterations+)))
-
-        (setq kk k)
-
-        (setq cf (next-cf cf k))
-        (setq w (next-w w k))
-
-        (setq term (* cf w))
-
-        (setq sum-abs
-              (+ sum-abs
-                 (map-abs-onto-complex term)))
-
-        ;; Kahan accumulation
-        (multiple-value-setq (sum c-comp y-val)
-          (kahan-add sum c-comp term))
-
-        ;; Convergence check
-        (if (< (complex-max-norm term)
-               (* macheps
-                  (complex-max-norm sum)))
-            (incf repeat-count)
-            (setf repeat-count 0)))
-
-      (cond
-        ((>= kk +max-series-iterations+)
-         (values
-          nil
-          (maxima::make-hg-info
-           :bits 0)))
-
-        (t
-         (values
-          (* (expt x (- a)) sum)
-          (maxima::make-hg-info
-           :bits 'not-set
-           :estimated-error
-           (* 2
-              macheps
-              (abs (expt x (- a)))
-              sum-abs))))))))
-
-          
 ;; When a,b, c-a, or c-b \in {0,-1,-2, ...}, evaluate 2F1(a,b,c,x) using finite summation of the  Macularin series. 
 (defun hg-gauss-polynomial-case (a b c x)
    ;; When x is the float of an integer, convert x to the integer.
