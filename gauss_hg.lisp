@@ -123,7 +123,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   '(bigfloat::gauss-hg-elementary-case
     bigfloat::hg-gauss-polynomial-case
     bigfloat::f21-numeric
-    bigfloat::gauss-hg-large-x
+    bigfloat::gauss-hg-connection-formula
     gauss-hg-by-nfloat
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
@@ -1009,16 +1009,8 @@ Returns two values:
   (let ((z (maxima::to x)))
     (eql (maxima::ftake 'maxima::$floor z) (maxima::ftake 'maxima::$ceiling z))))
 
-(defun gauss-hg-large-x (a b c x)
-   "Evaluate 2F1(a,b;c;x) using a large-|x| connection formula."
-
-  (when (< (abs x) 1)
-    (return-from gauss-hg-large-x
-      (values nil 
-          (maxima::make-hg-info
-              :bits 0
-              :method 'maxima::$gauss_large_x))))
-
+(defun gauss-hg-connection-formula (a b c x)
+   "Evaluate 2F1(a,b;c;x) using a connection formula."
 
   (let* ((candidates nil))
          (push (list (exponential-rate (/ 1 x)) :inverse) candidates)
