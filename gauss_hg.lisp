@@ -591,7 +591,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (setf h1 (next-h k h0 h1))
         (setf h0 hs)
 
-       ;;;  (maxima::mtell "eta = ~M h0 = ~M ; h1 = ~M ~%" eta h0 h1)
         (setf p1 (next-cf k p1))
         (setf term-val (* p1 h1))
         ;; accumulate the sum of the absolute values of the real & imaginary parts
@@ -622,7 +621,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (when (>= kk +max-series-iterations+)
          (values nil 0 nil))
 
-        ;;;;   (maxima::mtell "terms = ~M, error_re = ~M  ~%" kk error-bound-real)
         (let ((bbits (maxima::$round (maxima::to bits))))
             (values (* cnst s) bbits kk))))))
 
@@ -724,9 +722,7 @@ Returns two values:
         :method 'maxima::$hg_connection_id))))
 
 (in-package :bigfloat)
-(defvar *f1* 0)
 (defun hg-connection-inverse (a b c x)
-  (incf *f1* 1)
   (let* ((z (/ 1 x))
          (coeff1 0)
          (coeff2 0)
@@ -779,10 +775,7 @@ Returns two values:
          f1 f2
          bits1 bits2)))))))
 
-(defvar *f2* 0)
 (defun hg-connection-reflect (a b c z)
-  (incf *f2* 1)
-  (maxima::mtell "Top of hg-connection-reflect ~%")
   (let* ((w (- 1 z))
          (coeff1 0)
          (coeff2 0)
@@ -812,6 +805,7 @@ Returns two values:
         (unless (eq A-status :zero)
           (setf coeff1 A1)
           (multiple-value-bind (ff info)
+
               (f21-numeric a
                            b
                            (+ a b (- c) 1)
@@ -888,12 +882,6 @@ Returns two values:
     (declare (ignore z))
      r))
 
-;; This needs work--each connection formula has a restriction; for example:
-;;   (i) the 1/x formula doesn't allow a-b to be an integer
-;;   (ii) the 1/(1-x) formula doesn't allow a-b to be an integer
-;;   (iii) the 1-x formula doesn't allow c-a-b to be an integer
-;;   (iv) the 1-1/x formulat doesn't allow c-a-b to be an integer.
-
 (defun approx-integer-p (x)
   (let ((z (maxima::to x)))
     (eql (maxima::ftake 'maxima::$floor z) (maxima::ftake 'maxima::$ceiling z))))
@@ -948,7 +936,7 @@ Returns two values:
                           (values
                            f
                             (maxima::make-hg-info
-                             :bits bits
+                             :bits (maxima::$round (maxima::to bits))
                              :estimated-error err
                              :method methd))))
 
