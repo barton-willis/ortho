@@ -805,7 +805,8 @@ Returns two values:
         (when (or (eq A-status :exceptional)
                   (eq B-status :exceptional))
           (return-from hg-connection-reflect
-            (values nil 0 :exceptional)))
+            (values nil (make-hg-info
+                         :bits 0))))
 
         ;; First contribution.
         (unless (eq A-status :zero)
@@ -820,11 +821,11 @@ Returns two values:
 
         ;; Second contribution.
         (unless (eq B-status :zero)
-          (setf coeff2 (* B1 (expt w (+ c (- a) (- b)))))
+          (setf coeff2 (* B1 (expt w (- c a b))))
           (multiple-value-bind (ff info)
               (f21-numeric (- c a)
                            (- c b)
-                           (+ (- c) a b 1)
+                           (+ c (- a) (- b) 1)
                            w)
             (setf f2 ff
                   bits2 (maxima::hg-info-bits info))))
