@@ -407,7 +407,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
     (multiple-value-bind (z expo-rate real-case)
         (choose-z (bigfloat::to x))
 
-    (when (> expo-rate 0.9999)
+    (when (> expo-rate 0.999)
        (return-from f21-numeric (values nil 
           (maxima::make-hg-info
             :bits 0
@@ -1127,11 +1127,25 @@ Returns two values:
         :method methd)))))
 
 (defun hg-c-a-b-integer-reflect (a b c x)
-  (let ((methd 'maxima::$hg_c_a_b_integer_reflect))
+
+  (let* ((z (- 1 x))
+         (methd 'maxima::$hg_c_a_b_integer_reflect))
     (cond
+
+      ((and  (< (abs z) 1) (approx-integer-p (- c a b)) (<=  (- c a b) 0))
+        ;; Apply Euler transform and try again.
+        (let ((q (expt (- 1 x) (- c a b))))
+            (multiple-value-bind (f info)
+              (hg-c-a-b-integer-reflect (- c a) (- c b) c x)
+              (values (* q f)
+                (maxima::make-hg-info
+                  :bits (maxima::hg-info-bits info)
+                  :estimated-error (maxima::hg-info-estimated-error info))))))
       ((and (approx-integer-p (- c a b))
             (>= (- c a b) 0)
-            (> (abs (- 1 x)) 1))
+            (< (abs z) 1))
+
+       (maxima::mtell "At 1 ~%")
 
        (multiple-value-bind (f1 info-1)
            (hg-c-a-b-positive-integer-1-x-polynomial-part a b c x)
@@ -1141,6 +1155,7 @@ Returns two values:
 
            (cond
              ((and f1 f2)
+              (maxima::mtell "f1 = ~M f2 = ~M ~%" f1 f2)
               (let* ((err1 (maxima::hg-info-estimated-error info-1))
                      (err2 (maxima::hg-info-estimated-error info-2))
                      (err (+ err1 err2))
@@ -1153,7 +1168,7 @@ Returns two values:
                 (values
                  f
                  (maxima::make-hg-info
-                  :bits bits
+                  :bits (maxima::$round (maxima::to bits))
                   :estimated-error err
                   :method methd))))
 
