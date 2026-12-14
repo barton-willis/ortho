@@ -1075,6 +1075,58 @@ Returns two values:
                     :bits 'not-set
                     :estimated-error (* 2 macheps sum-abs))))))))
 
+
+(defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x)
+  (let* ((methd 'maxima::$hg_c_a_b_positive_integer_1_x)
+         (bfm (- c a b))
+         (m (bigfloat::to
+             (maxima::$rationalize
+              (maxima::to bfm))))
+         (macheps (epsilon x)))
+
+    (when (zerop m)
+      (return-from hg-c-a-b-positive-integer-1-x-polynomial-part
+        (values
+         0
+         (maxima::make-hg-info
+          :estimated-error 0
+          :method methd))))
+
+    (let* ((term (gamma-quotient c
+                                 bfm
+                                 (+ a bfm)
+                                 (+ b bfm)))
+           (sum term)
+           (comp 0)
+           (sum-abs (abs term)))
+
+      (flet ((next-term (q k)
+               (/ (* q
+                     (+ k a)
+                     (+ k b)
+                     (- x 1))
+                  (* (+ k 1)
+                     (- bfm k 1)))))
+
+        ;; k = 0 gives summand(1).
+        ;; k = m-2 gives summand(m-1).
+
+        (dotimes (k (1- m))
+          (setf term (next-term term k)
+                sum-abs (+ sum-abs (abs term)))
+
+          (multiple-value-bind (new-sum new-comp y-val)
+              (kahan-add sum comp term)
+            (declare (ignore y-val))
+            (setf sum new-sum
+                  comp new-comp))))
+
+      (values
+       sum
+       (maxima::make-hg-info
+        :estimated-error (* 2 macheps sum-abs)
+        :method methd)))))
+
 (defun hg-c-a-b-integer-reflect (a b c x)
   (let ((methd 'maxima::$hg_c_a_b_integer_reflect))
     (cond
