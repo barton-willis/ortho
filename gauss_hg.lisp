@@ -798,7 +798,7 @@ Returns two values:
         (when (or (eq A-status :exceptional)
                   (eq B-status :exceptional))
           (return-from hg-connection-reflect
-            (values nil (make-hg-info
+            (values nil (maxima::make-hg-info
                          :bits 0))))
 
         ;; First contribution.
@@ -909,6 +909,16 @@ Returns two values:
        (max 0 (- (log (/ err denom) 2)))))))
 
 (defun hg-integer-a-b-inverse (a b c x)
+  (handler-case
+      (hg-integer-a-b-inverse-aux a b c x)
+    (floating-point-overflow ()
+      (hg-integer-a-b-inverse-aux
+       (* a (bigfloat::to maxima::*bigfloatone*))
+       (* b (bigfloat::to maxima::*bigfloatone*))
+       (* c (bigfloat::to maxima::*bigfloatone*))
+       (* x (bigfloat::to maxima::*bigfloatone*))))))
+
+(defun hg-integer-a-b-inverse-aux (a b c x)
   (let ((methd 'maxima::$hg_integer_a_b))
     (cond ((and (approx-integer-p a)
                 (approx-integer-p b)
