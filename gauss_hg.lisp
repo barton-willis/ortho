@@ -1065,8 +1065,6 @@ Returns two values:
             (>= (- c a b) 0)
             (< (abs z) 1))
 
-       (maxima::mtell "At 1 ~%")
-
        (multiple-value-bind (f1 info-1)
            (hg-c-a-b-positive-integer-1-x-polynomial-part a b c x)
 
@@ -1075,7 +1073,6 @@ Returns two values:
 
            (cond
              ((and f1 f2)
-              (maxima::mtell "f1 = ~M f2 = ~M ~%" f1 f2)
               (let* ((err1 (maxima::hg-info-estimated-error info-1))
                      (err2 (maxima::hg-info-estimated-error info-2))
                      (err (+ err1 err2))
