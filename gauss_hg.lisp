@@ -585,12 +585,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
              (setf repeat-count 0))))
 
       ;; --- Compute success or failure using the Kahan summation error bound.
-      (flet ((correct-bits (err f)
-         (let ((denom (max (abs f) macheps)))
-           (if (<= err macheps)
-               (- (log macheps 2))
-               (max 0 (- (log (/ err denom) 2)))))))
-
       (let* ((cnst (expt (- 1 z) (- a)))
              (error-bound-real (* 2 macheps  (realpart sum-abs))) ; absolute error, not relative error
              (error-bound-imag (* 2 macheps (imagpart sum-abs)))
@@ -603,7 +597,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
          (values nil 0 nil))
 
         (let ((bbits (maxima::$round (maxima::to bits))))
-            (values (* cnst s) bbits kk))))))
+            (values (* cnst s) bbits kk)))))
 
 (defun bf-gamma (x)
   (bigfloat::to (maxima::ftake 'maxima::%gamma (maxima::to x))))
