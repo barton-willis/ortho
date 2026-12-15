@@ -296,9 +296,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defun not-negative-integer-p (x)
   (not (and (integerp x) (<= x 0))))
 
-(defun fp-integer-p (x)
-  (integerp (maxima::$rationalize (maxima::to x))))
-
 ;; check for special cases. I could special case 2f1(1,1,2,x) = -log(1-x)/x, but I'd need something like
 ;; nfloat to evaluate -log(1-x)/x (when x is near zero). So let's not do that.
 (defun gauss-hg-elementary-case (a b c x)
@@ -632,11 +629,8 @@ Returns two values:
 
 
   ;; true iff x isn't in the domain of gamma
-  (labels ((fp-integer-p (x)
-           (integerp (maxima::$rationalize (maxima::to x))))
-    
-         (gamma-pole-p (x)
-           (and (fp-integer-p x) (<= x 0))))
+  (labels ((gamma-pole-p (x)
+           (and (maxima::fp-integer-p x) (<= x 0))))
 
   (let ((a-pole (gamma-pole-p a))
         (b-pole (gamma-pole-p b))
@@ -715,7 +709,7 @@ Returns two values:
          (bits1 0)
          (bits2 0))
 
-    (cond ((fp-integer-p (- a b))
+    (cond ((maxima::fp-integer-p (- a b))
            (hg-integer-a-b-inverse a b c x))
 
           (t 
@@ -768,7 +762,7 @@ Returns two values:
          (bits1 0)
          (bits2 0))
 
-    (cond ((fp-integer-p (- c a b))
+    (cond ((maxima::fp-integer-p (- c a b))
            (hg-c-a-b-integer-reflect a b c z))
           (t
 
@@ -1213,7 +1207,7 @@ Returns two values:
 (defun hg-gauss-polynomial-case (a b c x)
    ;; When x is the float of an integer, convert x to the integer.
    (flet ((maybe-rationalize (x)
-            (if (fp-integer-p x)
+            (if (maxima::fp-integer-p x)
                (maxima::$rationalize (maxima::to x))
                x)))
 
