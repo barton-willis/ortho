@@ -92,9 +92,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
      ($bfloat x))))
 
 (defmfun $rate (x)
-  (multiple-value-bind (z r) (bigfloat::choose-z (bigfloat::to x))
-     (declare (ignore z))
-    (maxima::to r)))
+  (maxima::to (bigfloat::exponential-rate (bigfloat::to x))))
 
 (defun fp-integer-p (x)
   (integerp (maxima::$rationalize (maxima::to x))))
@@ -802,9 +800,14 @@ Returns two values:
          bits1 bits2)))))))
 
 (defun exponential-rate (x)
-  (multiple-value-bind (z r) (choose-z x)
+  (let* ((mx (maxima::to x))
+         (xx (if (maxima::complex-number-p mx #'maxima::$ratnump)
+                   (bigfloat::to (maxima::$float mx))
+                   x)))
+                
+  (multiple-value-bind (z r) (choose-z xx)
     (declare (ignore z))
-     r))
+     r)))
 
 (defun gauss-hg-connection-formula (a b c x)
   "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
