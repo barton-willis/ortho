@@ -806,10 +806,6 @@ Returns two values:
     (declare (ignore z))
      r))
 
-(defun approx-integer-p (x)
-  (let ((z (maxima::to x)))
-    (eql (maxima::ftake 'maxima::$floor z) (maxima::ftake 'maxima::$ceiling z))))
-
 (defun gauss-hg-connection-formula (a b c x)
   "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
   (if (< (exponential-rate (/ 1 x)) (exponential-rate (- 1 x)))
@@ -844,8 +840,8 @@ Returns two values:
 
 (defun hg-integer-a-b-inverse-aux (a b c x)
   (let ((methd 'maxima::$hg_integer_a_b))
-    (cond ((and (approx-integer-p a)
-                (approx-integer-p b)
+    (cond ((and (maxima::fp-integer-p a)
+                (maxima::fp-integer-p b)
                 (> (abs x) 1))
 
            (let* ((aa (min a b))
@@ -1056,7 +1052,7 @@ Returns two values:
          (methd 'maxima::$hg_c_a_b_integer_reflect))
     (cond
 
-      ((and  (< (abs z) 1) (approx-integer-p (- c a b)) (<=  (- c a b) 0))
+      ((and  (< (abs z) 1) (maxima::fp-integer-p (- c a b)) (<=  (- c a b) 0))
         ;; Apply Euler transform and try again.
         (let ((q (expt (- 1 x) (- c a b))))
             (multiple-value-bind (f info)
@@ -1065,7 +1061,7 @@ Returns two values:
                 (maxima::make-hg-info
                   :bits (maxima::hg-info-bits info)
                   :estimated-error (maxima::hg-info-estimated-error info))))))
-      ((and (approx-integer-p (- c a b))
+      ((and (maxima::fp-integer-p (- c a b))
             (>= (- c a b) 0)
             (< (abs z) 1))
 
