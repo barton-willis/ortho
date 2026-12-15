@@ -99,15 +99,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defun fp-integer-p (x)
   (integerp (maxima::$rationalize (maxima::to x))))
 
-(defun not-negative-fp-integer-p (x)
-  (or (not (fp-integer-p x)) (> x 0)))
-
-(defun guass-hg-parameters-ok (a b c)
-    (not-negative-fp-integer-p c)
-    (or 
-      (and (fp-integer-p a) (> a c))
-      (and (fp-integer-p b) (> b c))))
-
 (defun terminating-before-pole-p (u c)
   (and (fp-integer-p u)
        (<= u 0)
@@ -482,13 +473,6 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 (defun map-abs-onto-complex (x)
   (complex (abs (realpart x)) (abs (imagpart x))))
 
-(defun approx-equal (a b eps)
-  (flet ((modified-relative-difference (a b)
-          (< (abs (- a b)) (* eps (max 1 (abs a) (abs b))))))
-    (and 
-      (modified-relative-difference (realpart a) (realpart b))
-      (modified-relative-difference (imagpart a) (imagpart b)))))
-
 ;; Special casing the real case (that is z = x/2) isn't necessary, but doing so reduces
 ;; the number of arithmetic operations and possibly keeps the rounding error smaller. The
 ;; special casing increases the testing burden. So be careful to check both cases.
@@ -828,54 +812,6 @@ Returns two values:
          coeff1 coeff2
          f1 f2
          bits1 bits2)))))))
-
-(defun hg-connection-one-minus-inverse (a b c z)
-  (let* ((w (- 1 (/ 1 z)))
-         (coeff1 0)
-         (coeff2 0)
-         (f1 0)
-         (f2 0)
-         (bits1 0)
-         (bits2 0))
-
-    (multiple-value-bind (A1 A-status)
-        (gamma-quotient c (- c a b) (- c a) (- c b))
-
-      (multiple-value-bind (B1 B-status)
-          (gamma-quotient c (+ a b (- c)) a b)
-
-        ;; Logarithmic / exceptional cases.
-        (when (or (eq A-status :exceptional)
-                  (eq B-status :exceptional))
-          (return-from hg-connection-one-minus-inverse
-            (values nil 0 :exceptional)))
-
-        ;; First contribution.
-        (unless (eq A-status :zero)
-          (setf coeff1 (* A1 (expt z (- a))))
-          (multiple-value-bind (ff info)
-              (f21-numeric a
-                           (+ a 1 (- c))
-                           (+ a b (- c) 1)
-                           w)
-            (setf f1 ff
-                  bits1 (maxima::hg-info-bits info))))
-
-        ;; Second contribution.
-        (unless (eq B-status :zero)
-          (setf coeff2 (* B1 (expt z (- a c)) (expt (- 1 z) (- c a b))))
-          (multiple-value-bind (ff info)
-              (f21-numeric (- c a)
-                           (- 1 a)
-                           (+ 1 (- c a b))
-                           w)
-            (setf f2 ff
-                  bits2 (maxima::hg-info-bits info))))
-
-        (inner-product-with-error-estimate
-         coeff1 coeff2
-         f1 f2
-         bits1 bits2)))))
 
 (defun exponential-rate (x)
   (multiple-value-bind (z r) (choose-z x)
