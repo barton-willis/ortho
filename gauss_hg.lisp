@@ -556,7 +556,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
              0                                  ; 0
              (- (* 2 phi) (/ (* x phi) z))))    ;(2 z - x) phi/z = 2 phi - phi*x/z
          (kk 0)
-         term-val y-val  hs)
+         term-val hs)
 
     (flet ((next-h (k h0 h1) (/ (+ (* (+ k 1) w1 h0) (* (+ w3 (* k w4)) h1)) (+ k cp1)))
            (next-cf (k q) (/ (* q eta (+ ap1 k)) (+ k 2)))) ; q*(a+k+1)/(k+2)
@@ -577,10 +577,10 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         ;; accumulate the sum of the absolute values of the real & imaginary parts
         (setf sum-abs (+ sum-abs (map-abs-onto-complex term-val)))
         ;; Kahan accumulation
-        (multiple-value-setq (s c-comp y-val)
+        (multiple-value-setq (s c-comp)
            (kahan-add s c-comp term-val))
         ;; Convergence check--maybe this should be more closely tied to the asymptotics?
-          (if (< (complex-max-norm y-val) (* macheps (complex-max-norm s)))
+          (if (< (complex-max-norm term-val) (* macheps (complex-max-norm s)))
              (incf repeat-count)
              (setf repeat-count 0))))
 
@@ -918,9 +918,8 @@ Returns two values:
 
           (setq sum-abs (+ sum-abs (abs term)))
 
-          (multiple-value-bind (new-sum new-comp y-val)
+          (multiple-value-bind (new-sum new-comp)
               (kahan-add sum comp term)
-            (declare (ignore y-val))
             (setq sum new-sum)
             (setq comp new-comp)))
 
@@ -936,7 +935,6 @@ Returns two values:
          (cf (/ (gamma-quotient c 1 a (+ m 1)) (* (expt x m) (expt (- x) a))))
          (term 0)
          (c-comp 0)
-         (y-val 0)
          ;; (log(-x)-psi[0](m+a)+psi[0](m+1)-psi[0](-m+c-a)-%gamma)/gamma(-m+c-a)
          (w (* (bf-recp-gamma (- c a bfm))
                (+ (log (- x))
@@ -976,7 +974,7 @@ Returns two values:
           (setq sum-abs (+ sum-abs (map-abs-onto-complex term)))
 
           ;; Kahan accumulation
-          (multiple-value-setq (sum c-comp y-val)
+          (multiple-value-setq (sum c-comp)
            (kahan-add sum c-comp term))
           ;; Convergence check--maybe this should be more closely tied to the asymptotics?
           (if (< (complex-max-norm term) (* macheps (complex-max-norm sum)))
@@ -1034,9 +1032,8 @@ Returns two values:
           (setf term (next-term term k)
                 sum-abs (+ sum-abs (abs term)))
 
-          (multiple-value-bind (new-sum new-comp y-val)
+          (multiple-value-bind (new-sum new-comp)
               (kahan-add sum comp term)
-            (declare (ignore y-val))
             (setf sum new-sum
                   comp new-comp))))
 
@@ -1126,7 +1123,6 @@ Returns two values:
 
          (term 0)
          (c-comp 0)
-         (y-val 0)
 
          ;; convergence bookkeeping
          (repeat-count 0)
@@ -1162,7 +1158,7 @@ Returns two values:
               (+ sum-abs
                  (map-abs-onto-complex term)))
 
-        (multiple-value-setq (sum c-comp y-val)
+        (multiple-value-setq (sum c-comp)
           (kahan-add sum c-comp term))
 
         (if (< (complex-max-norm term)
