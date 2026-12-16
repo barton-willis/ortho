@@ -285,7 +285,7 @@ $max_fpprec
 
            ;; Retry using bigfloats.
            ((< (* 2 $fpprec) $max_fpprec)
-            (bind-fpprec (* 2 $fpprec)
+            (bind-fpprec (* 2 fpprec)
               (let ((aa ($bfloat a))
                     (bb ($bfloat b))
                     (cc ($bfloat c))
@@ -684,7 +684,7 @@ Returns two values:
                 (maxima::complex-number-p b #'floatp)
                 (maxima::complex-number-p c #'floatp)
                 (maxima::complex-number-p d #'floatp)))
-        (maxima::bind-fpprec maxima::$fpprec
+        (maxima::bind-fpprec maxima::fpprec
            (let* ((one (bigfloat::to maxima::*bigfloatone*))
                   (aa (* one a))
                   (bb (* one b))
