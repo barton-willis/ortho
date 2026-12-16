@@ -841,15 +841,17 @@ Returns two values:
 (defun correct-bits (err f)
   (let* ((macheps (epsilon f))
          (denom (max macheps (abs f))))
-
     (cond
-      ((eql macheps 0) most-positive-fixnum) ;;should be infinity, but unlikely to ever cause trouble
+      ((zerop macheps)
+       most-positive-fixnum)
 
-      ((<= err macheps)
+      ((zerop err)
        (- (log macheps 2)))
 
       (t
-       (max 0 (- (log (/ err denom) 2)))))))
+       (max 0
+            (min (- (log macheps 2))
+                 (- (log (/ err denom) 2))))))))
 
 (defun hg-integer-a-b-inverse (a b c x)
   (handler-case
