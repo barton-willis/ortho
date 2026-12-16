@@ -426,7 +426,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
     (multiple-value-bind (z expo-rate real-case)
         (choose-z (bigfloat::to x))
 
-    (when (> expo-rate 0.999)
+    (when (> expo-rate 0.99)
        (return-from f21-numeric (values nil 
           (maxima::make-hg-info
             :bits 0
@@ -852,6 +852,22 @@ Returns two values:
       (hg-connection-inverse a b c x)
       (hg-connection-reflect a b c x)))
 
+(defun gauss-hg-connection-formula (a b c x)
+  "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
+  (let ((inverse-rate (exponential-rate (/ 1 x)))
+        (reflect-rate (exponential-rate (- 1 x))))
+    (if (< inverse-rate reflect-rate)
+        (multiple-value-bind (f info)
+            (hg-connection-inverse a b c x)
+          (if f
+              (values f info)
+              (hg-connection-reflect a b c x)))
+        (multiple-value-bind (f info)
+            (hg-connection-reflect a b c x)
+          (if f
+              (values f info)
+              (hg-connection-inverse a b c x))))))
+              
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
 
