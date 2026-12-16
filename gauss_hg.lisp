@@ -27,6 +27,12 @@ References:
 Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (a)  https://link.springer.com/article/10.1007/s11075-026-02436-2 
+
+Declare special? 
+fpprec
+$fpprec
+$max_fpprec
+*bigfloatone*
 |#
 
 (in-package :maxima)
@@ -233,7 +239,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
          (bb ($rationalize (maxima::to b)))
          (cc ($rationalize (maxima::to c)))
          (xx (maxima::to x))
-         (bits (if (floatp x)
+         (bits (if (or (floatp (realpart x)) (floatp (imagpart x)))
                    (float-digits x)
                    fpprec))
          (dig (bits-to-digits bits)))
@@ -257,7 +263,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                         (bb ($bfloat b))
                         (cc ($bfloat c))
                         (xx ($bfloat xx))
-                        (f (gauss-hg-by-nfloat aa bb cc xx)))
+                        (f (gauss-hg-by-nfloat aa bb cc xx))) ;; should capture the metadata here!!!!!!!!!!!
                     (if f
                       (values f 
                         (maxima::make-hg-info
@@ -599,7 +605,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 
         ;; Ensure we didn't bail out purely due to hitting the safety ceiling. Should never happen.
         (when (>= kk +max-series-iterations+)
-         (values nil 0 nil))
+              (return-from f21-numeric-helper (values nil 0 nil)))
 
         (let ((bbits (maxima::$round (maxima::to bits))))
             (values (* cnst s) bbits kk)))))
@@ -675,7 +681,7 @@ Returns two values:
          (term2 (* a2 x2))
          (value (+ term1 term2))
          (err (+ (map-abs-onto-complex (* err1 a1)) (map-abs-onto-complex (* err2 a2))))
-         (bits-re (correct-bits (realpart err) (realpart value)))
+         (bits-re (correct-bits (realpart err) (realpart value))) ;;<<< Is this okay for complex numbers?
          (bits-im (correct-bits (imagpart err) (imagpart value)))
          (bits (min bits-re bits-im)))
 
@@ -735,10 +741,17 @@ Returns two values:
                    (setf f2 ff
                          err2 (maxima::hg-info-estimated-error info))))
 
-               (inner-product-with-error-estimate
-                coeff1 coeff2
-                f1 f2
-                err1 err2)))))))
+              (cond ((and f1 f2 coeff1 coeff2)
+                     (inner-product-with-error-estimate
+                       coeff1 coeff2
+                       f1 f2
+                       err1 err2))
+                    (t 
+                      (values 
+                        nil
+                        (maxima::make-hg-info
+                          :bits 0
+                          :method 'maxima::hg_connection))))))))))
 
 
 (defun hg-connection-reflect (a b c z)
@@ -789,10 +802,18 @@ Returns two values:
                    (setf f2 ff
                          err2 (maxima::hg-info-estimated-error info))))
 
-               (inner-product-with-error-estimate
-                coeff1 coeff2
-                f1 f2
-                err1 err2)))))))
+                (cond ((and f1 f2 coeff1 coeff2)
+                     (inner-product-with-error-estimate
+                       coeff1 coeff2
+                       f1 f2
+                       err1 err2))
+                    (t 
+                      (values 
+                        nil
+                        (maxima::make-hg-info
+                          :bits 0
+                          :method 'maxima::hg_connection))))))))))
+
 
 (defun exponential-rate (x)
   (let* ((mx (maxima::to x))
@@ -891,6 +912,7 @@ Returns two values:
         (values 
           0
           (maxima::make-hg-info 
+             :method 'maxima::$hg_integer_a_b
              :estimated-error 0))))
 
     (let* ((term (/ (gamma-quotient c bfm (- c a) (+ a bfm))
@@ -923,6 +945,7 @@ Returns two values:
 
         (values sum 
            (maxima::make-hg-info 
+             :method 'maxima::$hg_integer_a_b
              :estimated-error (* 2 macheps sum-abs)))))))
 
 ;; Sum(cf(k) w(k),k,0,inf)
@@ -988,6 +1011,7 @@ Returns two values:
                 (values sum 
                    (maxima::make-hg-info
                     :bits 'not-set
+                    :method 'maxima::hg_integer_a_b
                     :estimated-error (* 2 macheps sum-abs))))))))
 
 
@@ -1055,7 +1079,7 @@ Returns two values:
               (values (* q f)
                 (maxima::make-hg-info
                   :bits (maxima::hg-info-bits info)
-                  :estimated-error (maxima::hg-info-estimated-error info))))))
+                  :estimated-error (abs (* q (maxima::hg-info-estimated-error info))))))))
       ((and (maxima::fp-integer-p (- c a b))
             (>= (- c a b) 0)
             (< (abs z) 1))
@@ -1178,6 +1202,7 @@ Returns two values:
              (expt (- x 1) bfm))
           (maxima::make-hg-info
            :bits 'not-set
+           :method 'maxima::hg_c_a_b_integer
            :estimated-error
            (* 2
               macheps
