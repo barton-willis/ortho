@@ -235,46 +235,54 @@ $max_fpprec
          (bb ($rationalize (maxima::to b)))
          (cc ($rationalize (maxima::to c)))
          (xx (maxima::to x))
-         (bits (if (or (floatp (realpart x)) (floatp (imagpart x)))
-                   (float-digits x)
-                   fpprec))
+         (bits (if (or (floatp (realpart x))
+                       (floatp (imagpart x)))
+                   (float-digits (realpart x))
+                   (digits-to-bits fpprec)))
          (dig (bits-to-digits bits)))
 
-  ;; When aa or bb is a negative integer, it's a polynomial case.
-  (cond ((or (every #'integerp (list aa bb cc)) (and (integerp aa) (< aa 0)) (and (integerp bb) (< bb 0))) 
-    (let* ((g (gensym))
-           (expr ($hgfred (ftake 'mlist aa bb) (ftake 'mlist cc) g))
-           (f (ignore-errors (ftake '$nfloat expr (ftake 'mlist (ftake 'mequal g xx)) dig)))
-           (meth 'maxima::$hgfred_nfloat))
-        (cond (f
-               (values (bigfloat::to f) 
-                 (maxima::make-hg-info
-                   :estimated-error (bigfloat::* (bigfloat::epsilon (bigfloat::to x)) f)
-                   :bits bits
-                   :method meth)))
-              ;; Looks like a binary64 overflow--retry using bigfloats
-              ((and (null f) (< (* 2 $fpprec) $max_fpprec))
-               (bind-fpprec (* 2 $fpprec)
-                 (let* ((aa ($bfloat a))
-                        (bb ($bfloat b))
-                        (cc ($bfloat c))
-                        (xx ($bfloat xx))
-                        (f (gauss-hg-by-nfloat aa bb cc xx))) ;; should capture the metadata here!!!!!!!!!!!
-                    (if f
-                      (values f 
-                        (maxima::make-hg-info
-                          :bits bits
-                           :estimated-error (bigfloat::* (bigfloat::epsilon (bigfloat::to x)) f)
-                          :method meth))
-                      (values nil 
-                         (maxima::make-hg-info
-                           :bits 0
-                           :method meth))))))
-                
-              (t (values nil 
-                  (maxima::make-hg-info
-                    :bits 0
-                    :method meth)))))))))
+    ;; When aa or bb is a negative integer, it's a polynomial case.
+    (cond
+      ((or (every #'integerp (list aa bb cc))
+           (and (integerp aa) (< aa 0))
+           (and (integerp bb) (< bb 0)))
+
+       (let* ((g (gensym))
+              (expr ($hgfred (ftake 'mlist aa bb)
+                             (ftake 'mlist cc) g))
+              (f (ignore-errors
+                   (ftake '$nfloat expr
+                          (ftake 'mlist (ftake 'mequal g xx))
+                          dig)))
+              (meth 'maxima::$hgfred_nfloat))
+
+         (cond
+           (f
+            (values
+             (bigfloat::to f)
+             (maxima::make-hg-info
+              :estimated-error
+              (bigfloat::* (bigfloat::epsilon (bigfloat::to x)) f)
+              :bits bits
+              :method meth)))
+
+           ;; Retry using bigfloats.
+           ((< (* 2 $fpprec) $max_fpprec)
+            (bind-fpprec (* 2 $fpprec)
+              (let ((aa ($bfloat a))
+                    (bb ($bfloat b))
+                    (cc ($bfloat c))
+                    (xx ($bfloat xx)))
+                (multiple-value-bind (f info)
+                    (gauss-hg-by-nfloat aa bb cc xx)
+                  (values f info)))))
+
+           (t
+            (values nil
+                    (maxima::make-hg-info
+                     :bits 0
+                     :method meth)))))))))
+
 
 (in-package #:bigfloat)
 
