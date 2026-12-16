@@ -887,14 +887,16 @@ Returns two values:
                  (- (log (/ err denom) 2))))))))
 
 (defun hg-integer-a-b-inverse (a b c x)
+  (maxima::mtell "Yep!")
   (handler-case
       (hg-integer-a-b-inverse-aux a b c x)
     (floating-point-overflow ()
+      (maxima::bind-fpprec (max 100 (* 2 maxima::fpprec))
       (hg-integer-a-b-inverse-aux
        (* a (bigfloat::to maxima::*bigfloatone*))
        (* b (bigfloat::to maxima::*bigfloatone*))
        (* c (bigfloat::to maxima::*bigfloatone*))
-       (* x (bigfloat::to maxima::*bigfloatone*))))))
+       (* x (bigfloat::to maxima::*bigfloatone*)))))))
 
 (defun hg-integer-a-b-inverse-aux (a b c x)
   (let ((methd 'maxima::$hg_integer_a_b))
@@ -956,7 +958,7 @@ Returns two values:
                     (expt (- x) a)))
            (sum term)
            (comp 0)
-           (sum-abs (abs term)))
+           (sum-abs (map-abs-onto-complex term)))
 
       (flet ((next-term (q k)
                (/ (* q
@@ -970,11 +972,8 @@ Returns two values:
         ;; k=m-2 produces summand(m-1)
 
         (dotimes (k (1- m))
-
           (setq term (next-term term k))
-
-          (setq sum-abs (+ sum-abs (abs term)))
-
+          (setq sum-abs (+ sum-abs (map-abs-onto-complex term)))
           (multiple-value-bind (new-sum new-comp)
               (kahan-add sum comp term)
             (setq sum new-sum)
