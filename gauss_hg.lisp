@@ -223,6 +223,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   "Convert a precision in decimal digits to the corresponding number of bits."
   (ceiling (* digits #.(log 10 2))))
 
+
 ;; Handle recalcitrant cases such as 2F1([integer,integer],[integer], |x| > 1). It also handles polynomial cases.
 ;; For arguments outside the unit circle, this code works around cases that require http://dlmf.nist.gov/15.8.E8 
 
@@ -246,6 +247,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
         (cond (f
                (values (bigfloat::to f) 
                  (maxima::make-hg-info
+                   :estimated-error (bigfloat::* (bigfloat::epsilon (bigfloat::to x)) f)
                    :bits bits
                    :method meth)))
               ;; Looks like a binary64 overflow--retry using bigfloats
@@ -260,6 +262,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                       (values f 
                         (maxima::make-hg-info
                           :bits bits
+                           :estimated-error (* (epsilon x) f)
                           :method meth))
                       (values nil 
                          (maxima::make-hg-info
@@ -290,6 +293,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   (let ((x (maxima::to (realpart z))))
       (cond ((maxima::$bfloatp x) (car (last (car x))))
             (t (float-digits 1.0d0)))))
+
+(defun bits-to-error (bits f)
+  (* (expt 2 (- bits)) (map-abs-onto-complex f)))
 
 (defun not-negative-integer-p (x)
   (not (and (integerp x) (<= x 0))))
@@ -451,6 +457,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
                 (cond (f (values (* qqq f) 
                          (maxima::make-hg-info
                            :bits bits
+                           :estimated-error (bits-to-error bits (* qqq f))
                            :terms nterms
                            :method 'maxima::$dlmf_15_15_1
                            :transformation transform)))
@@ -662,44 +669,32 @@ Returns two values:
       (t 
        (values (/ (* (bf-gamma a) (bf-gamma b)) (* (bf-gamma c) (bf-gamma d))) :finite))))))
 
-(defun inner-product-with-error-estimate (a1 a2 x1 x2 bits1 bits2)
+(defun inner-product-with-error-estimate (a1 a2 x1 x2 err1 err2)
   "Compute a1*x1 + a2*x2."
   (let* ((term1 (* a1 x1))
          (term2 (* a2 x2))
          (value (+ term1 term2))
-
-         (err1 (* (abs term1)
-                  (expt 2 (- bits1))))
-
-         (err2 (* (abs term2)
-                  (expt 2 (- bits2))))
-
-         (abs-error (+ err1 err2))
-
-         (correct-bits
-           (if (<= abs-error 0)
-               107           ; this needs to be fixed
-               (max 0
-                    (floor
-                     (log (/ (abs value)
-                             (max abs-error
-                                  (epsilon value)))
-                          2))))))
+         (err (+ (map-abs-onto-complex (* err1 a1)) (map-abs-onto-complex (* err2 a2))))
+         (bits-re (correct-bits (realpart err) (realpart value)))
+         (bits-im (correct-bits (imagpart err) (imagpart value)))
+         (bits (min bits-re bits-im)))
 
     (values value 
        (maxima::make-hg-info
-        :bits  correct-bits 
+        :bits (maxima::$round (maxima::to bits))
+        :estimated-error err
         :method 'maxima::$hg_connection_id))))
 
 (in-package :bigfloat)
+#| 
 (defun hg-connection-inverse (a b c x)
   (let* ((z (/ 1 x))
          (coeff1 0)
          (coeff2 0)
          (f1 0)
          (f2 0)
-         (bits1 0)
-         (bits2 0))
+         (err1 0)
+         (err2 0))
 
     (cond ((maxima::fp-integer-p (- a b))
            (hg-integer-a-b-inverse a b c x))
@@ -727,7 +722,7 @@ Returns two values:
                            (+ a 1 (- b))
                            z)
             (setf f1 ff
-                  bits1 (maxima::hg-info-bits info))))
+                  err1 (maxima::hg-info-estimated-error info))))
 
         ;; Second contribution.
         (unless (eq B-status :zero)
@@ -738,12 +733,12 @@ Returns two values:
                            (+ b 1 (- a))
                            z)
             (setf f2 ff
-                  bits2 (maxima::hg-info-bits info))))
+                  err2 (maxima::hg-estimated-error info))))
 
         (inner-product-with-error-estimate
          coeff1 coeff2
          f1 f2
-         bits1 bits2)))))))
+         err1 err2)))))))
 
 (defun hg-connection-reflect (a b c z)
   (let* ((w (- 1 z))
@@ -751,8 +746,8 @@ Returns two values:
          (coeff2 0)
          (f1 0)
          (f2 0)
-         (bits1 0)
-         (bits2 0))
+         (err1 0)
+         (err2 0))
 
     (cond ((maxima::fp-integer-p (- c a b))
            (hg-c-a-b-integer-reflect a b c z))
@@ -781,7 +776,7 @@ Returns two values:
                            (+ a b (- c) 1)
                            w)
             (setf f1 ff
-                  bits1 (maxima::hg-info-bits info))))
+                  err1 (maxima::hg-info-estimated-error info))))
 
         ;; Second contribution.
         (unless (eq B-status :zero)
@@ -792,12 +787,120 @@ Returns two values:
                            (+ c (- a) (- b) 1)
                            w)
             (setf f2 ff
-                  bits2 (maxima::hg-info-bits info))))
+                  err2 (maxima::hg-info-estiamted-error info))))
 
         (inner-product-with-error-estimate
          coeff1 coeff2
          f1 f2
-         bits1 bits2)))))))
+         err1 err2)))))))
+|#
+
+(defun hg-connection-inverse (a b c x)
+  (let* ((z (/ 1 x))
+         (coeff1 0)
+         (coeff2 0)
+         (f1 0)
+         (f2 0)
+         (err1 0)
+         (err2 0))
+
+    (cond ((maxima::fp-integer-p (- a b))
+           (hg-integer-a-b-inverse a b c x))
+
+          (t
+           (multiple-value-bind (A1 A-status)
+               (gamma-quotient c (- b a) b (- c a))
+
+             (multiple-value-bind (B1 B-status)
+                 (gamma-quotient c (- a b) a (- c b))
+
+               ;; Logarithmic / exceptional cases.
+               (when (or (eq A-status :exceptional)
+                         (eq B-status :exceptional))
+                 (return-from hg-connection-inverse
+                   (values nil (maxima::make-hg-info
+                                :bits 0))))
+
+               ;; First contribution.
+               (unless (eq A-status :zero)
+                 (setf coeff1 (* A1 (expt (- x) (- a))))
+                 (multiple-value-bind (ff info)
+                     (f21-numeric a
+                                  (+ a 1 (- c))
+                                  (+ a 1 (- b))
+                                  z)
+                   (setf f1 ff
+                         err1 (maxima::hg-info-estimated-error info))))
+
+               ;; Second contribution.
+               (unless (eq B-status :zero)
+                 (setf coeff2 (* B1 (expt (- x) (- b))))
+                 (multiple-value-bind (ff info)
+                     (f21-numeric b
+                                  (+ b 1 (- c))
+                                  (+ b 1 (- a))
+                                  z)
+                   (setf f2 ff
+                         err2 (maxima::hg-info-estimated-error info))))
+
+               (inner-product-with-error-estimate
+                coeff1 coeff2
+                f1 f2
+                err1 err2)))))))
+
+
+(defun hg-connection-reflect (a b c z)
+  (let* ((w (- 1 z))
+         (coeff1 0)
+         (coeff2 0)
+         (f1 0)
+         (f2 0)
+         (err1 0)
+         (err2 0))
+
+    (cond ((maxima::fp-integer-p (- c a b))
+           (hg-c-a-b-integer-reflect a b c z))
+
+          (t
+           (multiple-value-bind (A1 A-status)
+               (gamma-quotient c (- c a b) (- c a) (- c b))
+
+             (multiple-value-bind (B1 B-status)
+                 (gamma-quotient c (+ a b (- c)) a b)
+
+               ;; Logarithmic / exceptional cases.
+               (when (or (eq A-status :exceptional)
+                         (eq B-status :exceptional))
+                 (return-from hg-connection-reflect
+                   (values nil (maxima::make-hg-info
+                                :bits 0))))
+
+               ;; First contribution.
+               (unless (eq A-status :zero)
+                 (setf coeff1 A1)
+                 (multiple-value-bind (ff info)
+                     (f21-numeric a
+                                  b
+                                  (+ a b (- c) 1)
+                                  w)
+                   (setf f1 ff
+                         err1 (maxima::hg-info-estimated-error info))))
+
+               ;; Second contribution.
+               (unless (eq B-status :zero)
+                 (setf coeff2 (* B1 (expt w (- c a b))))
+                 (multiple-value-bind (ff info)
+                     (f21-numeric (- c a)
+                                  (- c b)
+                                  (+ c (- a) (- b) 1)
+                                  w)
+                   (setf f2 ff
+                         err2 (maxima::hg-info-estimated-error info))))
+
+               (inner-product-with-error-estimate
+                coeff1 coeff2
+                f1 f2
+                err1 err2)))))))
 
 (defun exponential-rate (x)
   (let* ((mx (maxima::to x))
