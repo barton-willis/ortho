@@ -1083,6 +1083,7 @@ Returns two values:
               (values (* q f)
                 (maxima::make-hg-info
                   :bits (maxima::hg-info-bits info)
+                  :method methd
                   :estimated-error (abs (* q (maxima::hg-info-estimated-error info))))))))
       ((and (maxima::fp-integer-p (- c a b))
             (>= (- c a b) 0)
