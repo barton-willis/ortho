@@ -229,10 +229,6 @@ $max_fpprec
   "Convert a precision in decimal digits to the corresponding number of bits."
   (ceiling (* digits #.(log 10 2))))
 
-
-;; Handle recalcitrant cases such as 2F1([integer,integer],[integer], |x| > 1). It also handles polynomial cases.
-;; For arguments outside the unit circle, this code works around cases that require http://dlmf.nist.gov/15.8.E8 
-
 ;; This method works by dispatching hgfred and nfloat on that result.
 (defun gauss-hg-by-nfloat (a b c x)
   (let* ((aa ($rationalize (maxima::to a)))
@@ -268,7 +264,7 @@ $max_fpprec
                       (values f 
                         (maxima::make-hg-info
                           :bits bits
-                           :estimated-error (* (epsilon x) f)
+                           :estimated-error (bigfloat::* (bigfloat::epsilon (bigfloat::to x)) f)
                           :method meth))
                       (values nil 
                          (maxima::make-hg-info
