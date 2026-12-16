@@ -1287,7 +1287,7 @@ Returns two values:
                       (maxima::make-hg-info
                          :bits (maxima::hg-info-bits info)
                          :estimated-error (map-abs-onto-complex (* q err))
-                         :terms n
+                         :terms (+ n 1)
                          :method methd)))))
                   (t 
                     (values 
@@ -1336,5 +1336,5 @@ Returns two values:
        (maxima::make-hg-info
         :bits (maxima::$round (maxima::to bits))
         :estimated-error (complex error-bound-real error-bound-imag)
-        :terms n
+        :terms (1+ n)
         :method 'maxima::$gauss_hg_polynomial)))))
