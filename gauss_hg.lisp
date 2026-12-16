@@ -914,12 +914,10 @@ Returns two values:
                  (cond ((and f1 f2)
                         (let* ((err1 (maxima::hg-info-estimated-error info-1))
                                (err2 (maxima::hg-info-estimated-error info-2))
-                               (err (+ err1 err2))
+                               (err (+ err1 err2 (* (epsilon x) (map-abs-onto-complex (+ f1 f2)))))
                                (f (+ f1 f2))
-                               (bits-real (correct-bits (realpart err)
-                                                        (realpart f)))
-                               (bits-imag (correct-bits (imagpart err)
-                                                        (imagpart f)))
+                               (bits-real (correct-bits (realpart err) (realpart f)))
+                               (bits-imag (correct-bits (imagpart err) (imagpart f)))
                                (bits (min bits-real bits-imag)))
                           (values
                            f
