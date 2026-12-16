@@ -1,7 +1,7 @@
 /* The expected values were computed using Arb from FLINT 0.9.0. Tests that Arb failed on 
 are marked "Arb failure"*/
 
-(load(gauss_hg),0);
+(load(gauss_hg),reset(fpprec), 0);
 0$
 
 (log2(x) := log(x)/log(2.0),0);
