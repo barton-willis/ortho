@@ -137,6 +137,23 @@ $max_fpprec
       (when f
         (return (values f info))))))
 
+(defun gauss-hg-dispatch (a b c x)
+  "Evaluate the Gauss hypergeometric function 2F1(a,b;c;x)
+   by dispatching to the methods listed in *gauss-hg-methods*."
+  (dolist (method *gauss-hg-methods*)
+    (multiple-value-bind (f info)
+        (handler-case
+            (funcall method a b c x)
+          (floating-point-overflow ()
+            (values nil
+                    (maxima::make-hg-info
+                     :bits 0
+                     :method method
+                     :notes 'maxima::$overflow))))
+      (when f
+        (return (values f info))))))
+
+
 (defmfun $gauss_hg (a b c x)
   ;; Check for a domain error.
   (when (hg-denominator-pole-p a b c)
