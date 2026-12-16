@@ -426,7 +426,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
     (multiple-value-bind (z expo-rate real-case)
         (choose-z (bigfloat::to x))
 
-    (when (> expo-rate 0.99)
+    (when (> expo-rate 0.85)
        (return-from f21-numeric (values nil 
           (maxima::make-hg-info
             :bits 0
@@ -867,7 +867,7 @@ Returns two values:
           (if f
               (values f info)
               (hg-connection-inverse a b c x))))))
-              
+
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
 
