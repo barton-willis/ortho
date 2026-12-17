@@ -28,14 +28,11 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (a)  https://link.springer.com/article/10.1007/s11075-026-02436-2 
 
-Declare special? 
-fpprec
-$fpprec
-$max_fpprec
-*bigfloatone*
 |#
 
 (in-package :maxima)
+
+(declaim (special fpprec $fpprec $max_fpprec *bigfloatone*))
 
 ;; An evaluation method returns metadata in a structure, possibly including 
 ;;   (a) bits, the estimated number of bits in the result that are accurate
