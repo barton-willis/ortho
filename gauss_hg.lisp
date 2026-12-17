@@ -887,13 +887,15 @@ Returns two values:
 
 (defun correct-bits (err f)
   (let* ((macheps (epsilon f))
-         (denom (abs f)))
+         (denom (abs f))
+         (max-bits  (if (floatp (realpart f))
+                       (float-digits 1.0d0)
+                        maxima::fpprec)))
     (cond
-      ((zerop macheps)
-       most-positive-fixnum)
+      ((zerop macheps) max-bits)
 
       ((zerop err)
-       (- (log macheps 2)))
+       (min max-bits (- (log macheps 2))))
 
       ((zerop denom)
        0) ;this is maybe too harsh?
@@ -901,6 +903,7 @@ Returns two values:
       (t
        (max 0
             (min (- (log macheps 2))
+                 max-bits
                  (- (log (/ err denom) 2))))))))
 
 
