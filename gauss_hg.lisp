@@ -906,10 +906,7 @@ Returns two values:
                  max-bits
                  (- (log (/ err denom) 2))))))))
 
-
-
 (defun hg-integer-a-b-inverse (a b c x)
-  (maxima::mtell "Yep!")
   (handler-case
       (hg-integer-a-b-inverse-aux a b c x)
     (floating-point-overflow ()
@@ -922,9 +919,7 @@ Returns two values:
 
 (defun hg-integer-a-b-inverse-aux (a b c x)
   (let ((methd 'maxima::$hg_integer_a_b))
-    (cond ((and (maxima::fp-integer-p a)
-                (maxima::fp-integer-p b)
-                (> (abs x) 1))
+    (cond ((> (abs x) 1)
 
            (let* ((aa (min a b))
                   (bb (max a b)))
@@ -1066,14 +1061,19 @@ Returns two values:
                    (maxima::make-hg-info
                      :bits 0)))
               (t 
+                (let* ((err (* 2 macheps sum-abs))
+                       (bbits (min 
+                               (correct-bits (realpart err) (realpart sum))
+                               (correct-bits (imagpart err) (imagpart sum)))))
                 (values sum 
                    (maxima::make-hg-info
-                    :bits 'not-set
+                    :bits (maxima::$round (maxima::to bbits))
                     :method 'maxima::hg_integer_a_b
-                    :estimated-error (* 2 macheps sum-abs))))))))
+                    :estimated-error err
+                    :notes 'non-integer-case))))))))
 
 
-(defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x)
+(defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x) ;;HUH!!!!!!!!!!!!!!
   (let* ((methd 'maxima::$hg_c_a_b_positive_integer_1_x)
          (bfm (- c a b))
          (m (bigfloat::to
