@@ -567,7 +567,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
          (s (+ h0 (* p1 h1)))
          (c-comp 0)
          (repeat-count 0)
-         (sum-abs 0)
+         (sum-abs (+ (map-abs-onto-complex h0) (map-abs-onto-complex (* p1 h1))))
          (macheps (epsilon x))
          (ap1 (+ a 1))
          (cp1 (+ c 1))
@@ -586,6 +586,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
          (kk 0)
          (s1 nil)
          (s2 nil)
+         (s-inf nil)
          term-val hs)
 
     (flet ((next-h (k h0 h1) (/ (+ (* (+ k 1) w1 h0) (* (+ w3 (* k w4)) h1)) (+ k cp1)))
@@ -607,17 +608,14 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         ;; accumulate the sum of the absolute values of the real & imaginary parts
         (setf sum-abs (+ sum-abs (map-abs-onto-complex term-val)))
 
-          (psetf s2 s1 
-               s1 s)
-        ;(maxima::mtell "s2 = ~M ; s1 = ~M ; s = ~M ~%" s2 s1 s)
-        ;(when (and s1 s2 s)
-        ;  (maxima::mtell "s = ~M ; extrapolated = ~M ~%" s (/ (- (* s2 phi phi) s) (- (* phi phi) 1))))
-
+        ;; save most recent three consecutive values of s
+        (psetf s2 s1 
+           s1 s)
         ;; Kahan accumulation
         (multiple-value-setq (s c-comp)
            (kahan-add s c-comp term-val))
         ;; Convergence check--maybe this should be more closely tied to the asymptotics?
-          (if (< (complex-max-norm term-val) (* macheps (complex-max-norm s)))
+          (if (< (complex-max-norm term-val) (* macheps macheps (complex-max-norm s)))
              (incf repeat-count)
              (setf repeat-count 0))))
 
@@ -633,8 +631,22 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (when (>= kk +max-series-iterations+)
               (return-from f21-numeric-helper (values nil 0 nil)))
 
+        ;; Experiment: this is the theoretical extrapolated limit of the sum.
+        ;; I'm not entirely sure this is a good thing to do, but let's try 
+        ;; returning the extrapolated sum.
+        (when (and s1 s2 s)
+          (setq s-inf 
+
+            (+ s
+            (if real-case
+              (/ (* (- s2 s) x x) (* 4 (- x 1)))
+              (/ (+ (- (* s (+ (* z z) (* -2 z) x)))
+                 (* s1 (- z 1) (- (* 2 z) x))
+                 (- (* s2 z (- z x))))
+                 (- x 1))))))
+
         (let ((bbits (maxima::$round (maxima::to bits))))
-            (values (* cnst s) bbits kk)))))
+            (values (* cnst (or s-inf s)) bbits kk)))))
 
 (defun bf-gamma (x)
   (bigfloat::to (maxima::ftake 'maxima::%gamma (maxima::to x))))
