@@ -873,13 +873,16 @@ Returns two values:
 
 (defun correct-bits (err f)
   (let* ((macheps (epsilon f))
-         (denom (max macheps (abs f))))
+         (denom (abs f)))
     (cond
       ((zerop macheps)
        most-positive-fixnum)
 
       ((zerop err)
        (- (log macheps 2)))
+
+      ((zerop denom)
+       0) ;this is maybe too harsh?
 
       (t
        (max 0
@@ -891,7 +894,7 @@ Returns two values:
   (handler-case
       (hg-integer-a-b-inverse-aux a b c x)
     (floating-point-overflow ()
-      (maxima::bind-fpprec (max 100 (* 2 maxima::fpprec))
+      (maxima::bind-fpprec (max (float-digits 1.0d0) (* 2 maxima::fpprec))
       (hg-integer-a-b-inverse-aux
        (* a (bigfloat::to maxima::*bigfloatone*))
        (* b (bigfloat::to maxima::*bigfloatone*))
@@ -918,13 +921,14 @@ Returns two values:
                                (err2 (maxima::hg-info-estimated-error info-2))
                                (err (+ err1 err2 (* (epsilon x) (map-abs-onto-complex (+ f1 f2)))))
                                (f (+ f1 f2))
+                               (err (+ err1 err2 (* (epsilon x) (map-abs-onto-complex f))))
                                (bits-real (correct-bits (realpart err) (realpart f)))
                                (bits-imag (correct-bits (imagpart err) (imagpart f)))
                                (bits (min bits-real bits-imag)))
                           (values
                            f
                             (maxima::make-hg-info
-                             :bits (maxima::$round (maxima::to bits))
+                             :bits (- (maxima::$round (maxima::to bits)) 23)
                              :estimated-error err
                              :method methd))))
 
