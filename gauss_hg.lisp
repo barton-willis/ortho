@@ -557,16 +557,12 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 
 (defun f21-numeric-helper (a b c x z real-case)
   (let* ((phi (/ z (- z 1)))
-         (eta (if (and (realp a) (realp b) (realp c) (realp x) real-case (< (* phi (- c (* 2 b))) 0))
-                -1
-                1))
          (h0 1)
-         (h1 (* eta
-              (if real-case  
+         (h1  (if real-case  
                  (/ (* (- c (* 2 b)) x) (* c (- x 2)))      ;((c-2*b)*x)/(c*(x-2))
-                 (/ (- (* c z) (* b x)) (* c (- z 1))))))    ;(c*z-b*x)/(c*(z-1))
+                 (/ (- (* c z) (* b x)) (* c (- z 1)))))    ;(c*z-b*x)/(c*(z-1))
          
-         (p1 (* eta a))
+         (p1 a)
          ;; initialize the partial sum s to (+ h0 (* p1 h1))) 
          (s (+ h0 (* p1 h1)))
          (c-comp 0)
@@ -582,16 +578,18 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 
          ;; no w2 because w2 = w1.
          (w3 (if real-case
-             (* (- c (* 2 b)) eta phi)                          ; (c - 2b) phi
+             (* (- c (* 2 b)) phi)                          ; (c - 2b) phi
              (/ (- (* (+ c 2) z) (* (+ b 1) x)) (- z 1))))  ; ( c z + 2 z - bx - x) phi / z
          (w4 (if real-case
              0                                  ; 0
              (- (* 2 phi) (/ (* x phi) z))))    ;(2 z - x) phi/z = 2 phi - phi*x/z
          (kk 0)
+         (s1 nil)
+         (s2 nil)
          term-val hs)
 
     (flet ((next-h (k h0 h1) (/ (+ (* (+ k 1) w1 h0) (* (+ w3 (* k w4)) h1)) (+ k cp1)))
-           (next-cf (k q) (/ (* q eta (+ ap1 k)) (+ k 2)))) ; q*(a+k+1)/(k+2)
+           (next-cf (k q) (/ (* q (+ ap1 k)) (+ k 2)))) ; q*(a+k+1)/(k+2)
       ;; --- Main loop ---
       (do ((k 0 (1+ k)))
           ((or (>= repeat-count 3)
@@ -608,6 +606,13 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
         (setf term-val (* p1 h1))
         ;; accumulate the sum of the absolute values of the real & imaginary parts
         (setf sum-abs (+ sum-abs (map-abs-onto-complex term-val)))
+
+          (psetf s2 s1 
+               s1 s)
+        ;(maxima::mtell "s2 = ~M ; s1 = ~M ; s = ~M ~%" s2 s1 s)
+        ;(when (and s1 s2 s)
+        ;  (maxima::mtell "s = ~M ; extrapolated = ~M ~%" s (/ (- (* s2 phi phi) s) (- (* phi phi) 1))))
+
         ;; Kahan accumulation
         (multiple-value-setq (s c-comp)
            (kahan-add s c-comp term-val))
@@ -889,6 +894,8 @@ Returns two values:
             (min (- (log macheps 2))
                  (- (log (/ err denom) 2))))))))
 
+
+
 (defun hg-integer-a-b-inverse (a b c x)
   (maxima::mtell "Yep!")
   (handler-case
@@ -919,7 +926,6 @@ Returns two values:
                  (cond ((and f1 f2)
                         (let* ((err1 (maxima::hg-info-estimated-error info-1))
                                (err2 (maxima::hg-info-estimated-error info-2))
-                               (err (+ err1 err2 (* (epsilon x) (map-abs-onto-complex (+ f1 f2)))))
                                (f (+ f1 f2))
                                (err (+ err1 err2 (* (epsilon x) (map-abs-onto-complex f))))
                                (bits-real (correct-bits (realpart err) (realpart f)))
