@@ -1073,7 +1073,7 @@ Returns two values:
                     :notes 'non-integer-case))))))))
 
 
-(defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x) ;;HUH!!!!!!!!!!!!!!
+(defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x) 
   (let* ((methd 'maxima::$hg_c_a_b_positive_integer_1_x)
          (bfm (- c a b))
          (m (bigfloat::to
