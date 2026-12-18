@@ -116,7 +116,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::hg-gauss-polynomial-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-connection-formula
-    gauss-hg-by-nfloat
+    ;gauss-hg-by-nfloat
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
@@ -646,7 +646,18 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
             (values (* cnst (or s-inf s)) bbits kk)))))
 
 (defun bf-gamma (x)
-  (bigfloat::to (maxima::ftake 'maxima::%gamma (maxima::to x))))
+  "Evaluate the gamma function at X. If evaluation overflows and X is a double-float, retry using a
+   Maxima bigfloat. Otherwise, propagate the original overflow condition. All other errors are 
+   propagated without retrying."
+  (handler-case
+      (bigfloat::to (maxima::ftake 'maxima::%gamma (maxima::to x)))
+
+    (floating-point-overflow (condition)
+      (if (typep x 'double-float)
+          (bigfloat::to
+           (maxima::ftake 'maxima::%gamma
+                         (maxima::$bfloat (maxima::to x))))
+          (error condition)))))
 
 (defun bf-recp-gamma (x)
   (let ((n (maxima::$rationalize (maxima::to x))))
@@ -1181,17 +1192,16 @@ Returns two values:
 
 ;; Sum(cf(k) * w(k), k=0..inf)
 (defun hg-c-a-b-positive-integer-1-x-helper (a b c x)
-
+   (maxima::mtell "At 0! ~%")
   (let* ((macheps (epsilon x))
-         ;(m (maxima::$rationalize
-         ;    (maxima::to (- c a b))))
+         (m (maxima::$rationalize (maxima::to (- c a b))))
          (bfm (- c a b))
 
-         (cf (- (/ (gamma-quotient c
+         (cf (- (* (gamma-quotient c
                                    1
                                    a
                                    b)
-                   (gamma (+ bfm 1)))))
+                   (bf-recp-gamma (+ bfm 1)))))
 
          (w (+ (log (- 1 x))
                (- (bf-psi 0 1))
@@ -1208,6 +1218,8 @@ Returns two values:
          ;; convergence bookkeeping
          (repeat-count 0)
          (kk 0))
+        
+    (maxima::mtell "At 1! ~%")
 
     (flet ((next-cf (cf k)
              (/ (* cf
