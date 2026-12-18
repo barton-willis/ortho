@@ -30,6 +30,10 @@
 
 /* actual regressions */
 
+/* regression test for gauss_hg(4,2,4000,0.999999); #15*/
+boa(gauss_hg(4,2,4000,0.999999), 1.002003754566013, 53);
+true$
+
 /* regression tests for gauss_hg(3,6,9,1.1) -> stack overflow #16 */
 boa(gauss_hg(3,6,9,1.1), -24.62167946300696*%i-184.6826334373802,53);
 true$
