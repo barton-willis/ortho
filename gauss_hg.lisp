@@ -1129,7 +1129,7 @@ Returns two values:
          (methd 'maxima::$hg_c_a_b_integer_reflect))
     (cond
 
-      ((and  (< (abs z) 1) (maxima::fp-integer-p (- c a b)) (<=  (- c a b) 0))
+      ((and  (< (abs z) 1) (maxima::fp-integer-p (- c a b)) (<  (- c a b) 0))
         ;; Apply Euler transform and try again.
         (let ((q (expt (- 1 x) (- c a b))))
             (multiple-value-bind (f info)
