@@ -30,6 +30,10 @@
 
 /* actual regressions */
 
+/* gauss_hg(5, 400, 80, 1.1) -> no method #17 */
+boa(gauss_hg(5, 400, 80, 1.1), - 4.554722395413639e245, 53);
+true$
+
 /* regression test for gauss_hg(4,2,4000,0.999999); #15*/
 boa(gauss_hg(4,2,4000,0.999999), 1.002003754566013, 53);
 true$

@@ -68,6 +68,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 "nam"
 :properties ((assign 'neverset)))
 
+
 (defun multiplicative-identity (&rest a)
   "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
   for the numbers in the list a."
@@ -312,6 +313,14 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defmethod epsilon ((x cl:complex))
   (epsilon (cl:realpart x)))
 
+(defun bf-expt-safe (x y)
+  "Compute X^Y, retrying with bigfloats on floating-point overflow."
+  (handler-case
+      (expt x y)
+    (floating-point-overflow ()
+      (expt (bigfloat:to x)
+            (bigfloat:to y)))))
+            
 ;; When z is a Maxima rational, this returns the bits in a binary64. Maybe that could be reconsidered.
 (defun bits-in-number (z)
   (let ((x (maxima::to (realpart z))))
@@ -1316,7 +1325,11 @@ Returns two values:
               (q 1))
 
               (when (second best)
-                  (setq q (expt (- 1 x) (- c a b)))
+                  (setq q
+                    (handler-case
+                       (expt (- 1 x) (- c a b))
+                    (floating-point-overflow ()
+                       (expt (- 1 xx) (- cc aa bb)))))
                   (setq aa cma)
                   (setq bb cmb))
                
