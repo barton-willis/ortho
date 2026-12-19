@@ -30,6 +30,10 @@
 
 /* actual regressions */
 
+/* gauss_hg(5,6,6,1) => overflow #13 */
+errcatch(gauss_hg(5,6,5,1));
+[]$
+
 /* gauss_hg(7,9,400, 2.0) gives error #14 */
 boa(gauss_hg(7,9,400, 2.0), 1.38994883192553b0-5.8496706545492b-89*%i,53);
 true$
