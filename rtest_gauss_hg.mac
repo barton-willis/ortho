@@ -30,6 +30,10 @@
 
 /* actual regressions */
 
+/* gauss_hg(7,9,400, 2.0) gives error #14 */
+boa(gauss_hg(7,9,400, 2.0), 1.38994883192553b0-5.8496706545492b-89*%i,53);
+true$
+
 /* gauss_hg(5, 400, 80, 1.1) -> no method #17 */
 boa(gauss_hg(5, 400, 80, 1.1), - 4.554722395413639e245, 53);
 true$
