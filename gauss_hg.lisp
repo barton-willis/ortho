@@ -117,7 +117,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     bigfloat::hg-gauss-polynomial-case
     bigfloat::f21-numeric
     bigfloat::gauss-hg-connection-formula
-    ;gauss-hg-by-nfloat
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
@@ -234,60 +233,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defun digits-to-bits (digits)
   "Convert a precision in decimal digits to the corresponding number of bits."
   (ceiling (* digits #.(log 10 2))))
-
-;; This method works by dispatching hgfred and nfloat on that result.
-(defun gauss-hg-by-nfloat (a b c x)
-  (let* ((aa ($rationalize (maxima::to a)))
-         (bb ($rationalize (maxima::to b)))
-         (cc ($rationalize (maxima::to c)))
-         (xx (maxima::to x))
-         (bits (if (or (floatp (realpart x))
-                       (floatp (imagpart x)))
-                   (float-digits (realpart x))
-                   (digits-to-bits fpprec)))
-         (dig (bits-to-digits bits)))
-
-    ;; When aa or bb is a negative integer, it's a polynomial case.
-    (cond
-      ((or (every #'integerp (list aa bb cc))
-           (and (integerp aa) (< aa 0))
-           (and (integerp bb) (< bb 0)))
-
-       (let* ((g (gensym))
-              (expr ($hgfred (ftake 'mlist aa bb)
-                             (ftake 'mlist cc) g))
-              (f (ignore-errors
-                   (ftake '$nfloat expr
-                          (ftake 'mlist (ftake 'mequal g xx))
-                          dig)))
-              (meth 'maxima::$hgfred_nfloat))
-
-         (cond
-           (f
-            (values
-             (bigfloat::to f)
-             (maxima::make-hg-info
-              :estimated-error
-              (bigfloat::* (bigfloat::epsilon (bigfloat::to x)) f)
-              :bits bits
-              :method meth)))
-
-           ;; Retry using bigfloats.
-           ((< (* 2 $fpprec) $max_fpprec)
-            (bind-fpprec (* 2 fpprec)
-              (let ((aa ($bfloat a))
-                    (bb ($bfloat b))
-                    (cc ($bfloat c))
-                    (xx ($bfloat xx)))
-                (multiple-value-bind (f info)
-                    (gauss-hg-by-nfloat aa bb cc xx)
-                  (values f info)))))
-
-           (t
-            (values nil
-                    (maxima::make-hg-info
-                     :bits 0
-                     :method meth)))))))))
 
 (defun gauss-hg-undefined-case (a b c x)
   "Detect undefined cases of the Gauss hypergeometric function Signal an error when
