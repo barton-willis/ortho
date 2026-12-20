@@ -57,7 +57,11 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
  :properties ((assign 'neverset)))
 
 (defmvar $hg_terms nil
-"Number of termss summed in recent gauss_hg computation."
+"Number of terms summed in recent gauss_hg computation."
+ :properties ((assign 'neverset)))
+
+(defmvar $hg_error_estimate nil
+ "Estimate of the absolute error in the recent gauss_hg computation."
  :properties ((assign 'neverset)))
 
 (defun multiplicative-identity (&rest a)
@@ -189,6 +193,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
                  (let ((bits   (if info (hg-info-bits info) 0))
                        (method (and info (hg-info-method info)))
+                       (err    (and info (maxima::to (hg-info-estimated-error info))))
                        (n      (and info (hg-info-terms info))))
 
                    (if (and f
@@ -200,6 +205,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                          (setq $hg_bits bits)
                          (setq $hg_method method)
                          (setq $hg_terms n)
+                         (setq $hg_error_estimate err)
                          ;; Round back to the user's requested precision.
                          (bind-fpprec
                              (bits-to-digits requested-bits)
