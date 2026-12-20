@@ -60,15 +60,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 "Number of termss summed in recent gauss_hg computation."
  :properties ((assign 'neverset)))
 
-(defmvar $hg_work_bits 0
-  "Working precision used on the successful pass."
-  :properties ((assign 'neverset)))
-
-(defmvar $hg_precision_depth 0
-"nam"
-:properties ((assign 'neverset)))
-
-
 (defun multiplicative-identity (&rest a)
   "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
   for the numbers in the list a."
@@ -215,8 +206,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                          (setq $hg_bits bits)
                          (setq $hg_method method)
                          (setq $hg_terms n)
-                         (setq $hg_work_bits prec)
-                         (setq $hg_precision_depth depth)
                          ;; Round back to the user's requested precision.
                          (bind-fpprec
                              (bits-to-digits requested-bits)
