@@ -1234,7 +1234,6 @@ Returns two values:
 
 ;; Sum(cf(k) * w(k), k=0..inf)
 (defun hg-c-a-b-positive-integer-1-x-helper (a b c x)
-   (maxima::mtell "At 0! ~%")
   (let* ((macheps (epsilon x))
          (m (maxima::$rationalize (maxima::to (- c a b))))
          (bfm (- c a b))
@@ -1261,8 +1260,6 @@ Returns two values:
          (repeat-count 0)
          (kk 0))
         
-    (maxima::mtell "At 1! ~%")
-
     (flet ((next-cf (cf k)
              (/ (* cf
                    (+ k a bfm)
