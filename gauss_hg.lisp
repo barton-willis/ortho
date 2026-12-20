@@ -92,19 +92,23 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defun fp-integer-p (x)
   (integerp (maxima::$rationalize (maxima::to x))))
 
+(in-package  #:bigfloat)
+
 (defun terminating-before-pole-p (u c)
-  (and (fp-integer-p u)
+  (and (maxima::fp-integer-p u)
        (<= u 0)
        (<= (- u) (- c))))
 
 (defun hg-denominator-pole-p (a b c)
-  (and (fp-integer-p c)
+  (and (maxima::fp-integer-p c)
        (<= c 0)
        (not (or (terminating-before-pole-p a c)
                 (terminating-before-pole-p b c)))))
 
+(in-package :maxima)
+
 (defparameter *gauss-hg-methods*
-  '(bigfloat::gauss-hg-undefined-case
+  '(gauss-hg-undefined-case
     bigfloat::gauss-hg-elementary-case
     bigfloat::hg-gauss-polynomial-case
     bigfloat::f21-numeric
@@ -145,22 +149,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 
 (defmfun $gauss_hg (a b c x)
-  ;; Check for a domain error.
-  (when (hg-denominator-pole-p a b c)
-    (merror
-     (intl:gettext
-      "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.")
-     a b c x c))
-
   (when (not (and (complex-number-p a #'$numberp)
                   (complex-number-p b #'$numberp)
                   (complex-number-p c #'$numberp)
                   (complex-number-p x #'$numberp)))
-    (merror
-     (intl:gettext
-      "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%")
-     a b c x))
-
+    (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%") a b c x))
+  
   (let* ((one (multiplicative-identity a b c x))
          (depth 0)
          (xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
@@ -289,6 +283,33 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                      :bits 0
                      :method meth)))))))))
 
+(defun gauss-hg-undefined-case (a b c x)
+  "Detect undefined cases of the Gauss hypergeometric function Signal an error when
+   (a) 'c' is a negative integer and it is not a polynomial case
+   (b) 'x=1' & realpart(c-a-b) < 0 unless either 'a' or 'b' is a negative integer.
+   Otherwise return nil allowing the dispatcher to try another evaluation method."
+
+  (let ((aa (maxima::to a))
+        (bb (maxima::to b))
+        (cc (maxima::to c))
+        (xx (maxima::to x)))
+
+ (when (bigfloat::hg-denominator-pole-p a b c)
+    (merror
+    (intl:gettext "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.") aa bb cc xx cc))
+  
+
+  (when (and (onep x)
+             (not (and (integerp aa) (<= aa 0)))
+             (not (and (integerp bb) (<= bb 0)))
+             (<= (realpart (- c a b)) 0))
+     (maxima::merror "gauss_hg: singular or divergent at x = 1."))
+
+  (values nil 
+       (make-hg-info 
+        :bits 0
+        :method '$undefined_hg))))
+
 
 (in-package #:bigfloat)
 
@@ -324,36 +345,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defun not-negative-integer-p (x)
   (not (and (integerp x) (<= x 0))))
 
-(defun gauss-hg-undefined-case (a b c x)
-  "Detect undefined cases of the Gauss hypergeometric function.
-Signal an error for recognized singularities. Otherwise return NIL,
-allowing the dispatcher to try another evaluation method."
-
-  (cond
-    ;; The denominator parameter is a nonpositive integer.
-    ;; A terminating numerator may avoid the singular denominator.
-    ((and (integerp c)
-          (<= c 0)
-          (not (and (or (and (integerp a) (<= a 0))
-                        (and (integerp b) (<= b 0)))
-                    (< (min (if (and (integerp a) (<= a 0))
-                                (- a)
-                                most-positive-fixnum)
-                            (if (and (integerp b) (<= b 0))
-                                (- b)
-                                most-positive-fixnum))
-                       (- c)))))
-     (maxima::merror "gauss_hg: undefined for c = ~M." c))
-
-    ;; At x = 1, a nonterminating series diverges when
-    ;; Re(c-a-b) <= 0.
-    ((and (= x 1)
-          (not (and (integerp a) (<= a 0)))
-          (not (and (integerp b) (<= b 0)))
-          (<= (realpart (- c a b)) 0))
-     (maxima::merror "gauss_hg: singular or divergent at x = 1."))
-
-    (t nil)))
 
 ;; check for special cases. I could special case 2f1(1,1,2,x) = -log(1-x)/x, but I'd need something like
 ;; nfloat to evaluate -log(1-x)/x (when x is near zero). So let's not do that.
