@@ -303,7 +303,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
  (when (bigfloat::hg-denominator-pole-p a b c)
     (merror
     (intl:gettext "gauss_hg(~M,~M,~M,~M) is undefined because ~M is a non positive integer.") aa bb cc xx cc))
-  
 
   (when (and (onep x)
              (not (and (integerp aa) (<= aa 0)))
@@ -315,7 +314,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
        (make-hg-info 
         :bits 0
         :method '$undefined_hg))))
-
 
 (in-package #:bigfloat)
 
@@ -451,7 +449,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
     (multiple-value-bind (z expo-rate real-case)
         (choose-z (bigfloat::to x))
 
-    (when (> expo-rate 0.85)
+    (when (> expo-rate 0.75)
        (return-from f21-numeric (values nil 
           (maxima::make-hg-info
             :bits 0
