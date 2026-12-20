@@ -1219,7 +1219,6 @@ Returns two values:
 ;; Sum(cf(k) * w(k), k=0..inf)
 (defun hg-c-a-b-positive-integer-1-x-helper (a b c x)
   (let* ((macheps (epsilon x))
-         (m (maxima::$rationalize (maxima::to (- c a b))))
          (bfm (- c a b))
 
          (cf (- (* (gamma-quotient c
