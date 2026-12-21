@@ -164,19 +164,15 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
          ;; Requested precision in BITS.
          (requested-bits
-           (cond (($bfloatp xr)
-                  (digits-to-bits fpprec))
-                 (($ratnump xr)
-                  (digits-to-bits fpprec))
-                 (t
-                  (float-digits xr)))))
+           (cond (($bfloatp xr) fpprec)
+                 (($ratnump xr) fpprec)
+                 (t (float-digits xr)))))
 
     (labels
         ((try-precision (prec)
 
            (when (> prec (digits-to-bits $max_fpprec))
-             (merror
-              "gauss_hg exceeded max_fpprec while attempting adaptive evaluation"))
+             (merror (intl:gettext "gauss_hg exceeded max_fpprec while attempting adaptive evaluation")))
 
            (bind-fpprec (bits-to-digits prec)
 
@@ -697,7 +693,9 @@ Returns two values:
   (let* ((term1 (* a1 x1))
          (term2 (* a2 x2))
          (value (+ term1 term2))
-         (err (+ (map-abs-onto-complex (* err1 a1)) (map-abs-onto-complex (* err2 a2))))
+         (err (+ (map-abs-onto-complex (* err1 a1)) 
+                 (map-abs-onto-complex (* err2 a2))
+                 (* (epsilon x1) (map-abs-onto-complex value))))
          (bits-re (correct-bits (realpart err) (realpart value))) ;;<<< Is this okay for complex numbers?
          (bits-im (correct-bits (imagpart err) (imagpart value)))
          (bits (min bits-re bits-im)))
