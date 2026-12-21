@@ -1,4 +1,5 @@
-/* Most of the expected values were computed using Arb from FLINT 0.9.0. */
+/* Most of the expected values were computed using Arb from FLINT 0.9.0, some of the 
+   expected values were computed by Mathilda 0.7029 */
 
 (load(gauss_hg),reset(fpprec), 0);
 0$
