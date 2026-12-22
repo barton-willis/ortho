@@ -1407,37 +1407,72 @@ Returns two values:
               :estimated-error 'invalid
               :method methd)))))))
 
+
 (defun hypergeometric-2f1-series (a b c x n)
-  (let ((term 1)
-        (sum 1)
-        (sum-abs 1)
-        (comp 0)
-        (macheps (epsilon x)))
+  "Sum n+1 terms of the Gauss hypergeometric series using
+Kahan summation, with running estimates of recurrence and
+summation errors."
 
-    (dotimes (k n)
-      (setf term
-            (* term
-               (/ (* (+ a k) (+ b k) x)
-                  (* (+ c k) (+ k 1)))))
+  (flet ((propagate-complex-error (ratio err)
+           "Propagate componentwise absolute error bounds through multiplication."
+           (let ((ar (abs (realpart ratio)))
+                 (ai (abs (imagpart ratio)))
+                 (er (realpart err))
+                 (ei (imagpart err)))
+             (complex
+               (+ (* ar er) (* ai ei))
+               (+ (* ai er) (* ar ei))))))
 
-      ;; Running absolute sum for error estimation.
-      (setf sum-abs (+ sum-abs (map-abs-onto-complex term)))
+    (let ((term 1)
+          (sum 1)
+          (sum-abs 1)
+          (comp 0)
+          (term-error 0)
+          (rec-error 0)
+          (macheps (epsilon x)))
 
-      ;; Kahan summation.
-      (multiple-value-setq (sum comp)
-        (kahan-add sum comp term)))
+      (dotimes (k n)
+        (let ((ratio
+                (/ (* (+ a k) (+ b k) x)
+                   (* (+ c k) (+ k 1)))))
 
-    (let* ((error-bound-real (* 2 macheps (realpart sum-abs))) ; absolute error
-           (error-bound-imag (* 2 macheps (imagpart sum-abs)))
-           (bits
-             (min
-              (correct-bits error-bound-real (realpart sum))
-              (correct-bits error-bound-imag (imagpart sum)))))
+          ;; Compute the next term.
+          (setf term (* term ratio))
 
-      (values
-       sum
-       (maxima::make-hg-info
-        :bits (maxima::$round (maxima::to bits))
-        :estimated-error (complex error-bound-real error-bound-imag)
-        :terms (1+ n)
-        :method 'maxima::$gauss_hg_polynomial)))))
+          ;; Propagate inherited errors and estimate new rounding errors.
+          (setf term-error
+                (+ (propagate-complex-error ratio term-error) (* 8 macheps (map-abs-onto-complex term))))
+
+          ;; Accumulate recurrence errors.
+          (incf rec-error term-error)
+
+          ;; Running absolute sum for summation error estimation.
+          (setf sum-abs
+                (+ sum-abs (map-abs-onto-complex term)))
+
+          ;; Kahan summation.
+          (multiple-value-setq (sum comp)
+            (kahan-add sum comp term))))
+
+      (let* ((error-bound-real
+               (+ (realpart rec-error)
+                  (* 2 macheps (realpart sum-abs))))
+
+             (error-bound-imag
+               (+ (imagpart rec-error)
+                  (* 2 macheps (imagpart sum-abs))))
+
+             (bits
+               (min
+                 (correct-bits error-bound-real (realpart sum))
+                 (correct-bits error-bound-imag (imagpart sum)))))
+
+        (values
+         sum
+         (maxima::make-hg-info
+          :bits (maxima::$round (maxima::to bits))
+          :estimated-error
+            (complex error-bound-real error-bound-imag)
+          :terms (1+ n)
+          :method 'maxima::$gauss_hg_polynomial))))))
+
