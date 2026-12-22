@@ -158,8 +158,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                   (complex-number-p x #'$numberp)))
     (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%") a b c x))
   
-  (let* ((one (multiplicative-identity a b c x))
-         (depth 0)
+  (let* (;(one (multiplicative-identity a b c x))
          (xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
 
          ;; Requested precision in BITS.
@@ -167,6 +166,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
            (cond (($bfloatp xr) fpprec)
                  (($ratnump xr) fpprec)
                  (t (float-digits xr)))))
+
+        ;(maxima::mtell "requested = ~M ~%" requested-bits)
 
     (labels
         ((try-precision (prec)
@@ -178,10 +179,16 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
              ;; Re-coerce at the current working precision.
 
-             (let* ((aa (bigfloat::to (orthopoly-number-coerce a one)))
+            ; (maxima::mtell "fpprec = ~M ; $fpprec = ~M ~%" maxima::fpprec maxima::$fpprec)
+            ; (maxima::mtell "a = ~M ; b = ~M ; c = ~M ; x = ~M ~%" a b c x)
+
+             (let* ((one maxima::*bigfloatone*)
+                    (aa (bigfloat::to (orthopoly-number-coerce a one)))
                     (bb (bigfloat::to (orthopoly-number-coerce b one)))
                     (cc (bigfloat::to (orthopoly-number-coerce c one)))
                     (xx (bigfloat::to (orthopoly-number-coerce x one))))
+
+               ;(maxima::mtell "aa = ~M ; bb = ~M ; cc = ~M ; xx = ~M ~%" aa bb cc xx)
 
                (multiple-value-bind (f info)
                    (gauss-hg-dispatch aa bb cc xx)
@@ -203,15 +210,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                          (setq $hg_error_estimate err)
                          ;; Round back to the user's requested precision.
                          (bind-fpprec
-                             (bits-to-digits requested-bits)
+                             (maxima::bits-to-digits requested-bits)
                              (maxima::to f)))
                        ;; Retry at higher precision.
                        (progn
-                         (setq one ($bfloat one))
-                         (incf depth)
                          (try-precision
-                          (max (* 2 prec)
-                               (+ requested-bits 32)))))))))))
+                          (max (* 2 prec) (+ requested-bits 32)))))))))))
 
       (try-precision requested-bits))))
 
@@ -454,7 +458,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
                            :transformation transform)))
                      
                       ((and (floatp (realpart x)) (< maxima::fpprec maxima::$max_fpprec))
-                       (maxima::bind-fpprec (float-digits 1.0)
+                       (maxima::bind-fpprec (maxima::bits-to-digits (float-digits 1.0))
                           (let ((one (bigfloat::to maxima::*bigfloatone*)))
                              (f21-numeric (* one a) (* one b) (* one c) (* one x)))))
 
@@ -676,7 +680,7 @@ Returns two values:
                 (maxima::complex-number-p b #'floatp)
                 (maxima::complex-number-p c #'floatp)
                 (maxima::complex-number-p d #'floatp)))
-        (maxima::bind-fpprec maxima::fpprec
+        (maxima::bind-fpprec maxima::$fpprec
            (let* ((one (bigfloat::to maxima::*bigfloatone*))
                   (aa (* one a))
                   (bb (* one b))
@@ -688,23 +692,95 @@ Returns two values:
       (t 
        (values (/ (* (bf-gamma a) (bf-gamma b)) (* (bf-gamma c) (bf-gamma d))) :finite))))))
 
-(defun inner-product-with-error-estimate (a1 a2 x1 x2 err1 err2)
-  "Compute a1*x1 + a2*x2."
-  (let* ((term1 (* a1 x1))
-         (term2 (* a2 x2))
-         (value (+ term1 term2))
-         (err (+ (map-abs-onto-complex (* err1 a1)) 
-                 (map-abs-onto-complex (* err2 a2))
-                 (* (epsilon x1) (map-abs-onto-complex value))))
-         (bits-re (correct-bits (realpart err) (realpart value))) ;;<<< Is this okay for complex numbers?
-         (bits-im (correct-bits (imagpart err) (imagpart value)))
-         (bits (min bits-re bits-im)))
+(defun inner-product-with-error-estimate-real-only (a f a-err f-err)
+  "Compute the real inner product of A and F, together with
+   an absolute error estimate. A-ERR and F-ERR contain
+   nonnegative absolute error bounds for their respective inputs."
 
-    (values value 
-       (maxima::make-hg-info
-        :bits (maxima::$round (maxima::to bits))
-        :estimated-error err
-        :method 'maxima::$hg_connection_id))))
+  (let ((sum 0)
+        (compensator 0)
+        (err 0)
+        (roundoff 0)
+        (eps (epsilon (car f))))
+
+    (mapc
+     (lambda (ai fi dai dfi)
+       (let ((term (* ai fi)))
+
+         ;; Error propagated from the input uncertainties.
+         (incf err (+ (* (abs fi) dai)
+                      (* (abs ai) dfi)
+                      (* dai dfi)))
+
+         ;; Approximate rounding error in multiplication.
+         (incf roundoff (* eps (abs term)))
+
+         ;; Accumulate using Kahan compensated summation.
+         (multiple-value-bind (new-sum new-compensator y)
+             (kahan-add sum compensator term)
+           (declare (ignore y))
+           (setf sum new-sum
+                 compensator new-compensator))
+
+         ;; Approximate rounding error in addition.
+         (incf roundoff (* eps (abs sum)))))
+
+     a f a-err f-err)
+
+    (values sum (+ err roundoff))))
+
+(defun inner-product-with-error-estimate (a1 a2 x1 x2 err1 err2)
+  "Compute a1*x1 + a2*x2 with componentwise absolute error estimates.
+   ERR1 and ERR2 bound the errors in X1 and X2, respectively."
+
+  (let* ((ar1 (realpart a1))
+         (ai1 (imagpart a1))
+         (ar2 (realpart a2))
+         (ai2 (imagpart a2))
+
+         (xr1 (realpart x1))
+         (xi1 (imagpart x1))
+         (xr2 (realpart x2))
+         (xi2 (imagpart x2))
+
+         (er1 (realpart err1))
+         (ei1 (imagpart err1))
+         (er2 (realpart err2))
+         (ei2 (imagpart err2))
+         (eps (epsilon xr1))
+
+         (coeff-err
+           (list (* 32 eps (abs ar1))
+                 (* 32 eps (abs ai1))
+                 (* 32 eps (abs ar2))
+                 (* 32 eps (abs ai2)))))
+
+    (multiple-value-bind (value-re error-re)
+        (inner-product-with-error-estimate-real-only
+         (list ar1 (- ai1) ar2 (- ai2))
+         (list xr1 xi1 xr2 xi2)
+         coeff-err
+         (list er1 ei1 er2 ei2))
+
+      (multiple-value-bind (value-im error-im)
+          (inner-product-with-error-estimate-real-only
+           (list ar1 ai1 ar2 ai2)
+           (list xi1 xr1 xi2 xr2)
+           coeff-err
+           (list ei1 er1 ei2 er2))
+
+        (let* ((value (complex value-re value-im))
+               (err (complex error-re error-im))
+               (bits-re (correct-bits error-re value-re))
+               (bits-im (correct-bits error-im value-im))
+               (bits (min bits-re bits-im)))
+
+          (values
+           value
+           (maxima::make-hg-info
+            :bits (maxima::$round (maxima::to bits))
+            :estimated-error err
+            :method 'maxima::$hg_connection_id)))))))
 
 (in-package :bigfloat)
 
@@ -777,6 +853,8 @@ Returns two values:
          (f2 0)
          (err1 0)
          (err2 0))
+
+   ; (maxima::mtell "c-a-b = ~M ~%" (- c a b))
 
     (cond ((maxima::fp-integer-p (- c a b))
            (hg-c-a-b-integer-reflect a b c z))
@@ -890,7 +968,7 @@ Returns two values:
   (handler-case
       (hg-integer-a-b-inverse-aux a b c x)
     (floating-point-overflow ()
-      (maxima::bind-fpprec (max (float-digits 1.0d0) (* 2 maxima::fpprec))
+      (maxima::bind-fpprec (max (maxima::bits-to-digits (float-digits 1.0d0)) (* 2 maxima::$fpprec))
       (hg-integer-a-b-inverse-aux
        (* a (bigfloat::to maxima::*bigfloatone*))
        (* b (bigfloat::to maxima::*bigfloatone*))
