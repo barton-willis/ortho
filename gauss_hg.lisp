@@ -327,11 +327,11 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
               (+ 1 (/ a 2) (- b))))
 
             ((and (= x -1) (= c (+ 1 b (- a))))
- (gamma-quotient
-   (+ 1 b (- a))
-   (+ 1 (/ b 2))
-   (+ 1 b)
-   (+ 1 (/ b 2) (- a))))
+              (gamma-quotient
+                (+ 1 b (- a))
+                (+ 1 (/ b 2))
+                (+ 1 b)
+                (+ 1 (/ b 2) (- a))))
 
             (t nil))))
 
