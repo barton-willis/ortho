@@ -303,6 +303,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
           (cond
             ((zerop x) 1)
 
+            ((or (zerop a) (zerop b)) 1)
+
             ((and (= a c) (/= x 1)) (expt (- 1 x) (- b))) ; https://dlmf.nist.gov/15.4#E6
 
             ((and (= b c) (/= x 1)) (expt (- 1 x) (- a))) ; https://dlmf.nist.gov/15.4#E6
@@ -317,12 +319,19 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                (gamma-quotient c (- c a b) (- c a) (- c b)))
 
             ;; Kummer theorem (https://dlmf.nist.gov/15.4#E26)
-            ((and (= x -1) (equal c (+ 1 a (- b))))
+            ((and (= x -1) (= c (+ 1 a (- b))))
              (gamma-quotient
               (+ 1 a (- b))
               (+ 1 (/ a 2))
               (+ 1 a)
               (+ 1 (/ a 2) (- b))))
+
+            ((and (= x -1) (= c (+ 1 b (- a))))
+ (gamma-quotient
+   (+ 1 b (- a))
+   (+ 1 (/ b 2))
+   (+ 1 b)
+   (+ 1 (/ b 2) (- a))))
 
             (t nil))))
 
