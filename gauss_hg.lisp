@@ -158,8 +158,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                   (complex-number-p x #'$numberp)))
     (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%") a b c x))
   
-  (let* (;(one (multiplicative-identity a b c x))
-         (xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
+  (let* ((xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
 
          ;; Requested precision in BITS.
          (requested-bits
@@ -178,17 +177,11 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
            (bind-fpprec (bits-to-digits prec)
 
              ;; Re-coerce at the current working precision.
-
-            ; (maxima::mtell "fpprec = ~M ; $fpprec = ~M ~%" maxima::fpprec maxima::$fpprec)
-            ; (maxima::mtell "a = ~M ; b = ~M ; c = ~M ; x = ~M ~%" a b c x)
-
              (let* ((one maxima::*bigfloatone*)
                     (aa (bigfloat::to (orthopoly-number-coerce a one)))
                     (bb (bigfloat::to (orthopoly-number-coerce b one)))
                     (cc (bigfloat::to (orthopoly-number-coerce c one)))
                     (xx (bigfloat::to (orthopoly-number-coerce x one))))
-
-               ;(maxima::mtell "aa = ~M ; bb = ~M ; cc = ~M ; xx = ~M ~%" aa bb cc xx)
 
                (multiple-value-bind (f info)
                    (gauss-hg-dispatch aa bb cc xx)
@@ -202,7 +195,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                             (or (eq bits 'maxima::$inf) (>= bits requested-bits)))
 
                        ;; Success
-
                        (progn
                          (setq $hg_bits bits)
                          (setq $hg_method method)
@@ -658,7 +650,6 @@ Returns two values:
       :zero At least one denominator gamma factor has a pole and each numerator is finite.
       :exceptional  At least one numerator gamma factor has a pole"
 
-
   ;; true iff x isn't in the domain of gamma
   (labels ((gamma-pole-p (x)
            (and (maxima::fp-integer-p x) (<= x 0))))
@@ -669,7 +660,6 @@ Returns two values:
         (d-pole (gamma-pole-p d)))
 
     (cond
-
       ;; denominator pole(s), numerator finite, return 0
       ((and (or c-pole d-pole)
             (not a-pole)
@@ -853,7 +843,6 @@ Returns two values:
                           :bits 0
                           :method 'maxima::hg_connection))))))))))
 
-
 (defun hg-connection-reflect (a b c z)
   (let* ((w (- 1 z))
          (coeff1 0)
@@ -862,9 +851,6 @@ Returns two values:
          (f2 0)
          (err1 0)
          (err2 0))
-
-   ; (maxima::mtell "c-a-b = ~M ~%" (- c a b))
-
     (cond ((maxima::fp-integer-p (- c a b))
            (hg-c-a-b-integer-reflect a b c z))
 
@@ -1139,7 +1125,6 @@ Returns two values:
                     :estimated-error err
                     :notes 'non-integer-case))))))))
 
-
 (defun hg-c-a-b-positive-integer-1-x-polynomial-part (a b c x) 
   (let* ((methd 'maxima::$hg_c_a_b_positive_integer_1_x)
          (bfm (- c a b))
@@ -1375,7 +1360,6 @@ Returns two values:
                        (expt (- 1 xx) (- cc aa bb)))))
                   (setq aa cma)
                   (setq bb cmb))
-               
 
               (cond ((<= n +max-series-iterations+)
                 (multiple-value-bind (f info)
