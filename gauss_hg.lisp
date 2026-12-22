@@ -303,9 +303,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
           (cond
             ((zerop x) 1)
 
-            ((and (equal a c) (/= x 1)) (expt (- 1 x) (- b))) ; https://dlmf.nist.gov/15.4#E6
+            ((and (= a c) (/= x 1)) (expt (- 1 x) (- b))) ; https://dlmf.nist.gov/15.4#E6
 
-            ((and (equal b c) (/= x 1)) (expt (- 1 x) (- a))) ; https://dlmf.nist.gov/15.4#E6
+            ((and (= b c) (/= x 1)) (expt (- 1 x) (- a))) ; https://dlmf.nist.gov/15.4#E6
 
             ;; Gauss theorem (http://dlmf.nist.gov/15.4.E20) & Chu-Vandermonde (https://dlmf.nist.gov/15.4#E24)
             ((and (= x 1) 
