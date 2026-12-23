@@ -127,14 +127,6 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   also be a bigfloat number.")
 
 (defun gauss-hg-dispatch (a b c x)
-"Evaluate the Gauss hypergeometric function 2F1(a,b;c;x) by dispatching to the methods listed in *gauss-hg-methods*."
-  (dolist (method *gauss-hg-methods*)
-    (multiple-value-bind (f info)
-        (funcall method a b c x)
-      (when f
-        (return (values f info))))))
-
-(defun gauss-hg-dispatch (a b c x)
   "Evaluate the Gauss hypergeometric function 2F1(a,b;c;x)
    by dispatching to the methods listed in *gauss-hg-methods*."
   (dolist (method *gauss-hg-methods*)
@@ -142,11 +134,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
         (handler-case
             (funcall method a b c x)
           (floating-point-overflow ()
-            (values nil
-                    (maxima::make-hg-info
-                     :bits 0
-                     :method method
-                     :notes 'maxima::$overflow))))
+            nil))
       (when f
         (return (values f info))))))
 
