@@ -48,6 +48,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
      transformation     ; transformation applied
      notes)             ; list of miscellaneous notes
 
+(defmvar $hg_slack_bits 2
+  "Number of bits by which the requested accuracy may be relaxed.")
+
 (defmvar $hg_bits nil
 "Estimated number of correct bits in the result of the most recent gauss_hg computation."
  :properties ((assign 'neverset)))
@@ -63,6 +66,8 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 (defmvar $hg_error_estimate nil
  "Estimate of the absolute error in the recent gauss_hg computation."
  :properties ((assign 'neverset)))
+
+
 
 (defun multiplicative-identity (&rest a)
   "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
@@ -126,18 +131,38 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   Each of the four arguments to a method must be bigfloat number, and the result must
   also be a bigfloat number.")
 
+(in-package #:bigfloat)
+
 (defun gauss-hg-dispatch (a b c x)
-  "Evaluate the Gauss hypergeometric function 2F1(a,b;c;x)
-   by dispatching to the methods listed in *gauss-hg-methods*."
-  (dolist (method *gauss-hg-methods*)
+  "Evaluate 2F1 using the methods in *gauss-hg-methods*."
+  (dolist (method maxima::*gauss-hg-methods*)
     (multiple-value-bind (f info)
         (handler-case
             (funcall method a b c x)
+
           (floating-point-overflow ()
-            nil))
+             (maxima::bind-fpprec maxima::fpprec
+               (let ((one (bigfloat::to maxima::*bigfloatone*)))
+                (funcall method (* one a) (* one b) (* one c) (* one x))))))
+
       (when f
         (return (values f info))))))
 
+(in-package :maxima)
+
+(defun gauss-hg-requested-bits (a b c x)
+  (labels ((floating-precision (z)
+             (cond ((floatp z) (float-digits z)) ; respects binary32 numbers
+                   (($bfloatp z) fpprec)         ; governed by global setting of fpprec, not the stored precision of the individual bigfloat
+                   (t (float-digits 1.0d0))))    ; rationals same as binary64
+           (argument-precision (z)
+             (let ((parts (risplit z)))
+               (max (floating-precision (car parts))
+                    (floating-precision (cdr parts))))))
+    (max (argument-precision a)
+         (argument-precision b)
+         (argument-precision c)
+         (argument-precision x))))
 
 (defmfun $gauss_hg (a b c x)
   (when (not (and (complex-number-p a #'$numberp)
@@ -146,15 +171,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                   (complex-number-p x #'$numberp)))
     (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%") a b c x))
   
-  (let* ((xr (maxima::to (bigfloat::realpart (bigfloat::to x))))
-
-         ;; Requested precision in BITS.
-         (requested-bits
-           (cond (($bfloatp xr) fpprec)
-                 (($ratnump xr) fpprec)
-                 (t (float-digits xr)))))
-
-        ;(maxima::mtell "requested = ~M ~%" requested-bits)
+  (let* ((requested-bits (gauss-hg-requested-bits a b c x)))
 
     (labels
         ((try-precision (prec)
@@ -165,14 +182,16 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
            (bind-fpprec (bits-to-digits prec)
 
              ;; Re-coerce at the current working precision.
-             (let* ((one maxima::*bigfloatone*)
+             (let* ((one (if (<= prec requested-bits)
+                                (multiplicative-identity a b c x)
+                                 maxima::*bigfloatone*))
                     (aa (bigfloat::to (orthopoly-number-coerce a one)))
                     (bb (bigfloat::to (orthopoly-number-coerce b one)))
                     (cc (bigfloat::to (orthopoly-number-coerce c one)))
                     (xx (bigfloat::to (orthopoly-number-coerce x one))))
 
                (multiple-value-bind (f info)
-                   (gauss-hg-dispatch aa bb cc xx)
+                   (bigfloat::gauss-hg-dispatch aa bb cc xx)
 
                  (let ((bits   (if info (hg-info-bits info) 0))
                        (method (and info (hg-info-method info)))
@@ -180,7 +199,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                        (n      (and info (hg-info-terms info))))
 
                    (if (and f
-                            (or (eq bits 'maxima::$inf) (>= bits requested-bits)))
+                            (or (eq bits 'maxima::$inf) (>= bits (- requested-bits maxima::$hg_slack_bits))))
 
                        ;; Success
                        (progn
@@ -1319,7 +1338,7 @@ Returns two values:
         (cc (maybe-rationalize c))
         (cma (maybe-rationalize (- c a))) ;cma = c minus a
         (cmb (maybe-rationalize (- c b))) ;cmb = c minus b
-        (xx (* (bigfloat::to maxima::*bigfloatone*) x))
+        (xx x) ;;;(* (bigfloat::to maxima::*bigfloatone*) x))
         (candidates nil))
 
   ;; Gather up all possible polynomial cases into a list candidates. 
