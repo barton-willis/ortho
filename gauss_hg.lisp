@@ -48,7 +48,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
      transformation     ; transformation applied
      notes)             ; list of miscellaneous notes
 
-(defmvar $hg_slack_bits 2
+(defmvar $hg_slack_bits 4
   "Number of bits by which the requested accuracy may be relaxed.")
 
 (defmvar $hg_bits nil
