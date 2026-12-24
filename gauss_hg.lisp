@@ -81,31 +81,26 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
     (t nil)))
 
 (defun multiplicative-identity (&rest a)
-  "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
-  for the numbers in the list a."
-  (flet ((local-one (s) 
-           (cond ((complex-number-p s #'$ratnump) 1)
-                 ((complex-number-p s #'(lambda (q) (or ($ratnump q) (floatp q)))) 1.0d0)
-                 ((complex-number-p s #'(lambda (q) (or ($ratnump q) (floatp q) ($bfloatp q)))) *bigfloatone*)
-                 (t nil)))) ;not a complex number, return nil
-    (let ((ones (mapcar #'local-one a)))
-      (unless (member nil ones) ; If any element failed the check, abort numeric calculation
-        (fapply 'mtimes ones)))))
+  "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for double-floats, 
+   1.0b0 for bigfloats, ...) for the numbers in the list a. If any member of the list a is not a
+   complex number, return nil."
+  (flet ((local-one (s)
+           (cond ((or ($ratnump s) (integerp s)) 1)
+                 ((floatp s) (coerce 1 (type-of s)))
+                 (($bfloatp s) *bigfloatone*))))
+    (if (every #'(lambda (q) (complex-number-p q #'$numberp)) a)
+        (let ((ones (mapcan #'(lambda (q)
+                                (let ((z (risplit q)))
+                                  (list (local-one (car z)) (local-one (cdr z)))))
+                            a)))
+          (fapply 'mtimes ones))
+        nil)))
 
-(defun orthopoly-number-coerce (x one)
-  (cond
-    (($ratnump one)
-     ($rationalize x))
-
-    ((floatp one)
-     ;; Try float conversion, but fall back to bigfloat on overflow
-     (let ((f (errcatch ($float x))))
-      (if f
-          (car f)
-          ($bfloat x))))
-    (t
-     ($bfloat x))))
-
+(defun extended-bigfloat-to (x one)
+  (cond (($ratnump one)
+          (bigfloat::to ($rationalize x)))
+        (t (bigfloat::* (bigfloat::to x) (bigfloat:to one)))))
+         
 (defmfun $rate (x)
   (maxima::to (bigfloat::exponential-rate (bigfloat::to x))))
 
@@ -196,10 +191,10 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
              (let* ((one (if (<= prec requested-bits)
                                 (multiplicative-identity a b c x)
                                  maxima::*bigfloatone*))
-                    (aa (bigfloat::to (orthopoly-number-coerce a one)))
-                    (bb (bigfloat::to (orthopoly-number-coerce b one)))
-                    (cc (bigfloat::to (orthopoly-number-coerce c one)))
-                    (xx (bigfloat::to (orthopoly-number-coerce x one))))
+                    (aa (extended-bigfloat-to a one))
+                    (bb (extended-bigfloat-to b one))
+                    (cc (extended-bigfloat-to c one))
+                    (xx (extended-bigfloat-to x one)))
 
                (multiple-value-bind (f info)
                    (bigfloat::gauss-hg-dispatch aa bb cc xx)
@@ -294,9 +289,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 ;; When z is a Maxima rational, this returns the bits in a binary64. Maybe that could be reconsidered.
 (defun bits-in-number (z)
-  (let ((x (maxima::to (realpart z))))
+  (let* ((x (maxima::to (realpart z))))
       (cond ((maxima::$bfloatp x) (car (last (car x))))
-            (t (float-digits 1.0d0)))))
+            (t (float-digits x)))))
 
 (defun bits-to-error (bits f)
   (* (expt 2 (- bits)) (map-abs-onto-complex f)))
@@ -961,7 +956,7 @@ Returns two values:
   (let* ((macheps (epsilon f))
          (denom (abs f))
          (max-bits  (if (floatp (realpart f))
-                           (float-digits 1.0d0)
+                           (float-digits (realpart f))
                         maxima::fpprec)))
     (cond
       ((zerop macheps) max-bits)
