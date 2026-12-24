@@ -69,6 +69,17 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (defmvar *max-hg-exponential-rate* 0.75)
 
+(defmfun $classify_number (x)
+  (cond
+    ((integerp x) '$integer)
+    (($ratnump x) '$rational)
+    ((typep x 'short-float) '$short_float)
+    ((typep x 'single-float) '$single_float)
+    ((typep x 'double-float) '$double_float)
+    ((typep x 'long-float) '$long_float)
+    (($bfloatp x) '$bigfloat)
+    (t nil)))
+
 (defun multiplicative-identity (&rest a)
   "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
   for the numbers in the list a."
