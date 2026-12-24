@@ -810,7 +810,13 @@ Returns two values:
          (err1 0)
          (err2 0))
 
-    (cond ((maxima::fp-integer-p (- a b))
+    (cond ((> (abs z) 1)
+           (values
+             nil
+             (maxima::make-hg-info
+               :bits 0)))
+    
+         ((maxima::fp-integer-p (- a b))
            (hg-integer-a-b-inverse a b c x))
 
           (t
@@ -869,7 +875,14 @@ Returns two values:
          (f2 0)
          (err1 0)
          (err2 0))
-    (cond ((maxima::fp-integer-p (- c a b))
+
+    (cond ((> (abs w) 1)
+           (values
+             nil
+             (maxima::make-hg-info
+               :bits 0)))
+    
+         ((maxima::fp-integer-p (- c a b))
            (hg-c-a-b-integer-reflect a b c z))
 
           (t
@@ -933,25 +946,13 @@ Returns two values:
 
 (defun gauss-hg-connection-formula (a b c x)
   "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
-  (if (< (exponential-rate (/ 1 x)) (exponential-rate (- 1 x)))
-      (hg-connection-inverse a b c x)
-      (hg-connection-reflect a b c x)))
-
-(defun gauss-hg-connection-formula (a b c x)
-  "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
-  (let ((inverse-rate (exponential-rate (/ 1 x)))
-        (reflect-rate (exponential-rate (- 1 x))))
-    (if (< inverse-rate reflect-rate)
-        (multiple-value-bind (f info)
-            (hg-connection-inverse a b c x)
-          (if f
-              (values f info)
-              (hg-connection-reflect a b c x)))
-        (multiple-value-bind (f info)
-            (hg-connection-reflect a b c x)
-          (if f
-              (values f info)
-              (hg-connection-inverse a b c x))))))
+  (let* ((inverse-rate (exponential-rate (/ 1 x)))
+         (reflect-rate (exponential-rate (- 1 x)))
+         (maxima::*gauss-hg-methods* 
+           (if (<= inverse-rate reflect-rate)     
+               (list 'hg-connection-inverse 'hg-connection-reflect)
+               (list 'hg-connection-reflect 'hg-connection-inverse))))
+     (gauss-hg-dispatch a b c x)))
 
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
@@ -960,7 +961,7 @@ Returns two values:
   (let* ((macheps (epsilon f))
          (denom (abs f))
          (max-bits  (if (floatp (realpart f))
-                       (float-digits 1.0d0)
+                           (float-digits 1.0d0)
                         maxima::fpprec)))
     (cond
       ((zerop macheps) max-bits)
