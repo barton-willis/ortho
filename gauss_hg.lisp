@@ -176,6 +176,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                   (complex-number-p c #'$numberp)
                   (complex-number-p x #'$numberp)))
     (merror (intl:gettext "Every argument to gauss_hg must be a number; found ~M, ~M, ~M, ~M~%") a b c x))
+
+   ;; clear out old values of hg_bits & friends
+   (setq $hg_bits nil
+         $hg_method nil
+         $hg_terms nil
+         $hg_error_estimate nil)
   
   (let* ((requested-bits (gauss-hg-requested-bits a b c x)))
 
