@@ -67,7 +67,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
  "Estimate of the absolute error in the recent gauss_hg computation."
  :properties ((assign 'neverset)))
 
-
+(defmvar *max-hg-exponential-rate* 0.75)
 
 (defun multiplicative-identity (&rest a)
   "Return the appropriate multiplicative identity (1 for rational numbers, 1.0d0 for binary64, and 1.0b0 for bigfloats)
@@ -402,7 +402,7 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
     (multiple-value-bind (z expo-rate real-case)
         (choose-z (bigfloat::to x))
 
-    (when (> expo-rate 0.75)
+    (when (> expo-rate maxima::*max-hg-exponential-rate*)
        (return-from f21-numeric (values nil 
           (maxima::make-hg-info
             :bits 0
