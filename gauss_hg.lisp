@@ -179,7 +179,7 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                     (argument-precision x))))))
 
 (defun gauss-hg-rational (a b c x)
-   (let ((*gauss-hg-methods* 
+   (let ((maxima::*gauss-hg-methods* 
                   (list 
                     'bigfloat::hg-gauss-polynomial-case
                     'gauss-hg-failure-method)))
@@ -868,10 +868,11 @@ Returns two values:
                (unless (eq A-status :zero)
                  (setf coeff1 (* A1 (expt (- x) (- a))))
                  (multiple-value-bind (ff info)
-                     (f21-numeric a
-                                  (+ a 1 (- c))
-                                  (+ a 1 (- b))
-                                  z)
+                     (let ((maxima::*gauss-hg-methods* (list 'bigfloat::f21-numeric 'bigfloat::hg-connection-reflect)))
+                           (gauss-hg-dispatch a
+                                              (+ a 1 (- c))
+                                              (+ a 1 (- b))
+                                              z))
                    (setf f1 ff
                          err1 (maxima::hg-info-estimated-error info))))
 
@@ -879,10 +880,11 @@ Returns two values:
                (unless (eq B-status :zero)
                  (setf coeff2 (* B1 (expt (- x) (- b))))
                  (multiple-value-bind (ff info)
-                     (f21-numeric b
-                                  (+ b 1 (- c))
-                                  (+ b 1 (- a))
-                                  z)
+                      (let ((maxima::*gauss-hg-methods* (list 'bigfloat::f21-numeric 'bigfloat::hg-connection-reflect)))
+                             (gauss-hg-dispatch b
+                                                (+ b 1 (- c))
+                                                (+ b 1 (- a))
+                                                z))
                    (setf f2 ff
                          err2 (maxima::hg-info-estimated-error info))))
 
@@ -934,10 +936,11 @@ Returns two values:
                (unless (eq A-status :zero)
                  (setf coeff1 A1)
                  (multiple-value-bind (ff info)
-                     (f21-numeric a
-                                  b
-                                  (+ a b (- c) 1)
-                                  w)
+                    (let ((maxima::*gauss-hg-methods* (list 'bigfloat::f21-numeric 'bigfloat::hg-connection-inverse)))
+                       (gauss-hg-dispatch a
+                                          b
+                                          (+ a b (- c) 1)
+                                          w))
                    (setf f1 ff
                          err1 (maxima::hg-info-estimated-error info))))
 
@@ -945,10 +948,11 @@ Returns two values:
                (unless (eq B-status :zero)
                  (setf coeff2 (* B1 (expt w (- c a b))))
                  (multiple-value-bind (ff info)
-                     (f21-numeric (- c a)
-                                  (- c b)
-                                  (+ c (- a) (- b) 1)
-                                  w)
+                     (let ((maxima::*gauss-hg-methods* (list 'bigfloat::f21-numeric 'bigfloat::hg-connection-inverse)))
+                       (gauss-hg-dispatch (- c a)
+                                          (- c b)
+                                          (+ c (- a) (- b) 1)
+                                          w))
                    (setf f2 ff
                          err2 (maxima::hg-info-estimated-error info))))
 
