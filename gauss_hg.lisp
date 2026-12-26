@@ -126,8 +126,9 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
   '(gauss-hg-undefined-case
     bigfloat::gauss-hg-elementary-case
     bigfloat::hg-gauss-polynomial-case
-    bigfloat::f21-numeric
-    bigfloat::gauss-hg-connection-formula
+    bigfloat::f21-numeric 
+    bigfloat::hg-connection-reflect
+    bigfloat::hg-connection-inverse
     gauss-hg-failure-method)
   "Ordered list of methods used to evaluate the Gauss hypergeometric function 2F1(a,b;c;x).
    Each method is a function of four arguments (a b c x). A method that cannot handle
@@ -973,16 +974,6 @@ Returns two values:
   (multiple-value-bind (z r) (choose-z xx)
     (declare (ignore z))
      r)))
-
-(defun gauss-hg-connection-formula (a b c x)
-  "Evaluate 2F1(a,b;c;x) using either the 1/x or the 1-x connection formula."
-  (let* ((inverse-rate (exponential-rate (/ 1 x)))
-         (reflect-rate (exponential-rate (- 1 x)))
-         (maxima::*gauss-hg-methods* 
-           (if (<= inverse-rate reflect-rate)     
-               (list 'hg-connection-inverse 'hg-connection-reflect)
-               (list 'hg-connection-reflect 'hg-connection-inverse))))
-     (gauss-hg-dispatch a b c x)))
 
 (defun bf-psi (n z)
    (bigfloat::to (maxima::mfuncall 'maxima::$bfpsi (maxima::to n) (maxima::to z) 100)))
