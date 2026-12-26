@@ -31,6 +31,13 @@
 
 /* actual regressions */
 
+/* https://github.com/barton-willis/ortho/issues/18 */
+gauss_hg(-5,7,9,1+%i);
+314/1287-(245*%i)/1287$
+
+errcatch(gauss_hg(5,7,9,2/3));
+[]$
+
 /* gauss_hg(5,6,6,1) => overflow #13 */
 errcatch(gauss_hg(5,6,5,1));
 []$

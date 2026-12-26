@@ -158,18 +158,39 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
 
 (defun gauss-hg-requested-bits (a b c x)
   (labels ((floating-precision (z)
-             (cond ((floatp z) (float-digits z)) ; respects binary32 numbers
+             (cond ((floatp z) (float-digits z)) ; respects non double float numbers
                    (($bfloatp z) fpprec)         ; governed by global setting of fpprec, not the stored precision of the individual bigfloat
-                   (t (float-digits 1.0d0))))    ; rationals same as binary64
+                   (t 0)))                       ; rationals don't matter when at least one float
            (argument-precision (z)
              (let ((parts (risplit z)))
                (max (floating-precision (car parts))
                     (floating-precision (cdr parts))))))
-    (max (argument-precision a)
-         (argument-precision b)
-         (argument-precision c)
-         (argument-precision x))))
 
+    (cond ((and (complex-number-p a #'$ratnump)
+                (complex-number-p b #'$ratnump)
+                (complex-number-p c #'$ratnump)
+                (complex-number-p x #'$ratnump))
+            '$inf)
+          (t
+               (max (argument-precision a)
+                    (argument-precision b)
+                    (argument-precision c)
+                    (argument-precision x))))))
+
+(defun gauss-hg-rational (a b c x)
+   (let ((*gauss-hg-methods* 
+                  (list 
+                    'bigfloat::hg-gauss-polynomial-case
+                    'gauss-hg-failure-method)))
+                (multiple-value-bind (f info)
+                  (bigfloat::gauss-hg-dispatch (bigfloat::to a) (bigfloat::to b) (bigfloat::to c) (bigfloat::to x))
+                  (setq 
+                     $hg_bits '$inf
+                     $hg_method (hg-info-method info)
+                     $hg_terms (hg-info-terms info)
+                     $hg_error_estimate 0)
+                  (maxima::to f))))            
+           
 (defmfun $gauss_hg (a b c x)
   (when (not (and (complex-number-p a #'$numberp)
                   (complex-number-p b #'$numberp)
@@ -184,6 +205,12 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
          $hg_error_estimate nil)
   
   (let* ((requested-bits (gauss-hg-requested-bits a b c x)))
+
+    (cond ((eq requested-bits '$inf)
+           (gauss-hg-rational a b c x))
+           
+          (t
+       
 
     (labels
         ((try-precision (prec)
@@ -228,14 +255,16 @@ Recent papers on numerical evaluation of the Gauss hypergeometric function
                          (try-precision
                           (max (* 2 prec) (+ requested-bits 32)))))))))))
 
-      (try-precision requested-bits))))
+      (try-precision requested-bits))))))
+
+
 
 
 (defun gauss-hg-failure-method (a b c x)
   "Signal an error indicating that no gauss_hg evaluation method was able to handle the arguments."
   (setq $hg_bits 0)
   (setq $hg_method 'failure)
-  (maxima::merror (intl:gettext  "Internal error: no gauss_hg method could evaluate 2F1(~M,~M;~M;~M).") a b c x))
+  (maxima::merror (intl:gettext  "No gauss_hg method could numerically evaluate 2F1(~M,~M;~M;~M).") a b c x))
 
 (defun bits-to-digits (bits)
   "Convert a precision in bits to the corresponding number of decimal digits."
@@ -1410,7 +1439,6 @@ Returns two values:
               :bits 0
               :estimated-error 'invalid
               :method methd)))))))
-
 
 (defun hypergeometric-2f1-series (a b c x n)
   "Sum n+1 terms of the Gauss hypergeometric series using
