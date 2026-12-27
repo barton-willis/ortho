@@ -438,84 +438,106 @@ hh(k+1)*(-((c*z+2*z-b*x-x)/(z-1))-(k*(2*z-x))/(z-1)) +hh(k)*((k*z*(z-x))/(z-1)^2
 ;; don't know. Maybe the maximum expo-rate should be decreased to avoid overflow. For now, let's do this:
 ;; wrap f21-numeric-helper with `ignore-errors`. When an error happens, check if the inputs are binary64 numbers.
 ;; And if they are, try with f21-numeric with bigfloats.
+
+ (defun algebraic-growth-rate (a b c)
+  (max (realpart (+ b (- c) a -1)) (realpart (+ a -1 (- b)))))
+
+(defun use-chaundy-p (rho alg)
+  (or (< rho maxima::*max-hg-exponential-rate*) (and (< rho 0.9) (< alg -5))))
+
 (defun f21-numeric (a b c x)
   (let* ((x-pfaff (/ x (- x 1))))
-
     (multiple-value-bind (z expo-rate real-case)
         (choose-z (bigfloat::to x))
 
-    (when (> expo-rate maxima::*max-hg-exponential-rate*)
-       (return-from f21-numeric (values nil 
-          (maxima::make-hg-info
-            :bits 0
-            :method 'maxima::$dlmf_15_15_1))))
-
       (let ((z-pfaff (choose-z (bigfloat::to x-pfaff))))
 
-        (flet ((algebraic-growth (a b c)
-                 (max (realpart (+ b (- c) a -1))
-                      (realpart (+ a -1 (- b))))))
+        (let* ((candidates
+                 (list
+                  ;; Identity
+                  (list a b c x z real-case :plain-1)
+                  (list b a c x z real-case :plain-2)
 
-          (let* ((candidates
+                  ;; Pfaff (exponent -b)
+                  (list b (- c a) c x-pfaff z-pfaff real-case :pfaff-b-1)
+                  (list (- c a) b c x-pfaff z-pfaff real-case :pfaff-b-2)
 
-                   (list
-                     ;; identity
-                     (list a b c x z real-case :plain-1)
-                     (list b a c x z real-case :plain-2)
+                  ;; Pfaff (exponent -a)
+                  (list a (- c b) c x-pfaff z-pfaff real-case :pfaff-a-1)
+                  (list (- c b) a c x-pfaff z-pfaff real-case :pfaff-a-2)
 
-                     ;; Pfaff (exponent -b)
-                     (list b (- c a) c x-pfaff z-pfaff real-case :pfaff-b-1)
-                     (list (- c a) b c x-pfaff z-pfaff real-case :pfaff-b-2)
+                  ;; Euler
+                  (list (- c a) (- c b) c x z real-case :euler-1)
+                  (list (- c b) (- c a) c x z real-case :euler-2)))
 
-                     ;; Pfaff (exponent -a)
-                     (list a (- c b) c x-pfaff z-pfaff real-case :pfaff-a-1)
-                     (list (- c b) a c x-pfaff z-pfaff real-case :pfaff-a-2)
+               (best
+                 (car (stable-sort
+                       candidates #'<
+                       :key (lambda (w)
+                              (algebraic-growth-rate
+                               (first w) (second w) (third w)))))))
 
-                     ;; Euler
-                     (list (- c a) (- c b) c x z real-case :euler-1)
-                     (list (- c b) (- c a) c x z real-case :euler-2)))
+          (destructuring-bind
+              (aa bb cc xx zz rr transform)
+              best
 
-                 (best (car (stable-sort candidates #'< :key #'(lambda (w) (algebraic-growth (first w) (second w) (third w)))))))
-            (destructuring-bind
-                (aa bb cc xx zz rr transform)
-                best
-              (let ((qqq
-                      (case transform
-                         (:plain-1 1)
-                         (:plain-2 1)
+            ;; Reject the expansion if neither the exponential
+            ;; nor the combined exponential/algebraic criterion holds.
+            (unless (use-chaundy-p
+                     expo-rate
+                     (algebraic-growth-rate aa bb cc))
+              (return-from f21-numeric
+                (values nil
+                        (maxima::make-hg-info
+                         :bits 0
+                         :method 'maxima::$dlmf_15_15_1))))
 
-                         (:pfaff-b-1 (expt (- 1 x) (- b)))
-                         (:pfaff-b-2 (expt (- 1 x) (- b)))
+            (let ((qqq
+                    (case transform
+                      (:plain-1 1)
+                      (:plain-2 1)
 
-                         (:pfaff-a-1 (expt (- 1 x) (- a)))
-                         (:pfaff-a-2 (expt (- 1 x) (- a)))
+                      (:pfaff-b-1 (expt (- 1 x) (- b)))
+                      (:pfaff-b-2 (expt (- 1 x) (- b)))
 
-                         (:euler-1 (expt (- 1 x) (- c (+ a b))))
-                         (:euler-2 (expt (- 1 x) (- c (+ a b))))
+                      (:pfaff-a-1 (expt (- 1 x) (- a)))
+                      (:pfaff-a-2 (expt (- 1 x) (- a)))
 
-                        (otherwise
-                           (error "Unknown transform ~A" transform)))))
-                      
-                (multiple-value-bind (f bits nterms)
-                    (ignore-errors (f21-numeric-helper aa bb cc xx zz rr))
+                      (:euler-1 (expt (- 1 x) (- c (+ a b))))
+                      (:euler-2 (expt (- 1 x) (- c (+ a b))))
 
-                (cond (f (values (* qqq f) 
-                         (maxima::make-hg-info
-                           :bits bits
-                           :estimated-error (bits-to-error bits (* qqq f))
-                           :terms nterms
-                           :method 'maxima::$dlmf_15_15_1
-                           :transformation transform)))
-                     
-                      ((and (floatp (realpart x)) (< maxima::fpprec maxima::$max_fpprec))
-                       (maxima::bind-fpprec (maxima::bits-to-digits (float-digits 1.0))
-                          (let ((one (bigfloat::to maxima::*bigfloatone*)))
-                             (f21-numeric (* one a) (* one b) (* one c) (* one x)))))
+                      (otherwise
+                        (error "Unknown transform ~A" transform)))))
 
-                      (t (values nil
+              (multiple-value-bind (f bits nterms)
+                  (ignore-errors
+                    (f21-numeric-helper aa bb cc xx zz rr))
+
+                (cond
+                  (f
+                   (values (* qqq f)
                            (maxima::make-hg-info
-                              :method 'maxima::$dlmf_15_15_1
-                              :notes 'maxima::$method_failed)))))))))))))
+                            :bits bits
+                            :estimated-error
+                            (bits-to-error bits (* qqq f))
+                            :terms nterms
+                            :method 'maxima::$dlmf_15_15_1
+                            :transformation transform)))
+
+                  ((and (floatp (realpart x))
+                        (< maxima::fpprec maxima::$max_fpprec))
+                   (maxima::bind-fpprec
+                       (maxima::bits-to-digits (float-digits 1.0))
+                     (let ((one (bigfloat::to maxima::*bigfloatone*)))
+                       (f21-numeric
+                        (* one a) (* one b) (* one c) (* one x)))))
+
+                  (t
+                   (values nil
+                           (maxima::make-hg-info
+                            :method 'maxima::$dlmf_15_15_1
+                            :notes 'maxima::$method_failed))))))))))))
+
 
 (defun map-abs-onto-complex (x)
   (complex (abs (realpart x)) (abs (imagpart x))))
