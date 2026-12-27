@@ -32,6 +32,9 @@
 /* actual regressions */
 
 /* https://github.com/barton-willis/ortho/issues/18 */
+gauss_hg(-3,5,6,1/2);
+93/448$
+
 gauss_hg(-5,7,9,1+%i);
 314/1287-(245*%i)/1287$
 
